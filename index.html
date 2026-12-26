@@ -76,7 +76,7 @@ $('like').addEventListener('click', async () => {
     if (!r.ok || String(d.success) !== 'true') throw new Error(d.message);
     $('st').textContent = '点赞成功！';
   } catch (err) {
-    $('st').textContent = '没发出去，请稍后再点一次。';
+    $('st').textContent = '没发出去。原因：' + (err.message || '未知');
     $('like').disabled = false;
   }
 });
