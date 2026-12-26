@@ -67,7 +67,7 @@ $('like').addEventListener('click', async () => {
   $('like').disabled = true;
   $('st').textContent = '发送中…';
   try {
-    const r = await fetch('https://formsubmit.co/ajax/yuxinyi472@gmail.com', {
+    const r = await fetch('https://formsubmit.co/ajax/yuxinyi472@icloud.com', {
       method: 'POST',
       headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
       body: JSON.stringify({_subject: name + ' 点赞了', message: name + ' 点赞了你的视频'})
