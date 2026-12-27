@@ -1979,6 +1979,15 @@ setInterval(loadLikes, 15000);
   }
   let nick = '';
   try { nick = localStorage.getItem('brainRiddleNick') || ''; } catch {}
+  try {
+    const saved = nick || localStorage.getItem('brainRiddleName') || '';
+    if (saved) { nick = saved; el('n').value = saved; }
+  } catch {}
+  el('nameForm').addEventListener('submit', () => {
+    const v = el('n').value.trim();
+    if (!v) return;
+    try { localStorage.setItem('brainRiddleName', v); if (!nick) { nick = v; localStorage.setItem('brainRiddleNick', v); paintNick(); } } catch {}
+  });
   const getNick = () => nick;
   const paintNick = () => { el('nickRow').style.display = nick ? 'none' : 'flex'; el('chatRow').style.display = nick ? 'flex' : 'none'; };
   el('nickSave').onclick = () => {
