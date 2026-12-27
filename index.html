@@ -1928,6 +1928,7 @@ setInterval(loadLikes, 15000);
   <div id="chatHead"><b>聊天室（所有人可见）</b><span id="chatClose">✕</span></div>
   <ul id="chatList"></ul>
   <p id="chatTip" role="status"></p>
+  <div id="nickRow" style="display:flex;gap:8px;margin-bottom:8px"><input id="nick" maxlength="12" placeholder="第一次聊天，先填你的名字"><button type="button" id="nickSave" style="width:auto;padding:8px 14px">确定</button></div>
   <div id="chatRow"><input id="chatText" maxlength="100" placeholder="说点什么…" autocomplete="off"><button type="button" id="chatSend">发送</button></div>
 </div>
 <style>
@@ -1966,7 +1967,8 @@ setInterval(loadLikes, 15000);
     if (Date.now() - sentAt < 3000) { el('chatTip').textContent = '发得太快了，等几秒。'; return; }
     if (/傻逼|煞笔|操你|草泥马|尼玛|fuck|shit/i.test(text)) { el('chatTip').textContent = '请文明发言。'; return; }
     sentAt = Date.now();
-    const name = (el('n').value.trim() || '匿名朋友').slice(0, 20);
+    const name = getNick();
+    if (!name) return;
     try {
       const r = await fetch(URL_, {method: 'POST', headers: {apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal'}, body: JSON.stringify({name, text})});
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -1975,6 +1977,19 @@ setInterval(loadLikes, 15000);
       load();
     } catch (e) { el('chatTip').textContent = '没发出去（' + e.message + '）'; }
   }
+  let nick = '';
+  try { nick = localStorage.getItem('brainRiddleNick') || ''; } catch {}
+  const getNick = () => nick;
+  const paintNick = () => { el('nickRow').style.display = nick ? 'none' : 'flex'; el('chatRow').style.display = nick ? 'flex' : 'none'; };
+  el('nickSave').onclick = () => {
+    const v = el('nick').value.replace(/[^\p{L}\p{N}_ ]/gu, '').trim().slice(0, 12);
+    if (!v || /傻逼|煞笔|操你|草泥马|尼玛|fuck|shit/i.test(v)) { el('chatTip').textContent = '请填一个文明的名字。'; return; }
+    nick = v;
+    try { localStorage.setItem('brainRiddleNick', v); } catch {}
+    el('chatTip').textContent = '';
+    paintNick();
+  };
+  paintNick();
   el('chatBtn').onclick = () => {
     el('chat').hidden = !el('chat').hidden;
     clearInterval(timer);
