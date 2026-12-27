@@ -57,7 +57,7 @@ input::placeholder{color:#333!important;font-weight:800!important}
   <div class="agreement-card">
     <button id="closeAgreement" class="agreement-close" type="button" aria-label="关闭">×</button>
     <h2 id="agreementTitle">开始前请阅读免责协议</h2>
-    <textarea readonly>免责协议：本网站仅用于娱乐和互动。为了通知网页主人，以下信息会经 Formspree 发送到他的邮箱：
+    <textarea readonly>免责协议：本网站仅用于娱乐和互动。为了通知网页主人，以下信息会经 FormSubmit 发送到他的邮箱：
 1. 每次提交答案（对错都发）：你填的名字、答对或答错、时间、设备和浏览器信息、大致地区。
 2. 点赞或点“承认”按钮时：你填的名字。
 浏览器会询问位置权限，你可以拒绝；若允许，经纬度会发给 OpenStreetMap 用来查询地区名称。
@@ -110,7 +110,7 @@ input::placeholder{color:#333!important;font-weight:800!important}
 
 <script>
 const $ = id => document.getElementById(id);
-const AGREEMENT_KEY = 'brainRiddleAgreementAccepted_v3';
+const AGREEMENT_KEY = 'brainRiddleAgreementAccepted_v4';
 function showStartAgreement() {
   $('startAgreement').classList.remove('hidden');
 }
@@ -1311,7 +1311,7 @@ function sendAnswerEmail(isCorrect) {
       time: time
     });
 
-    fetch('https://formspree.io/f/xoewypzd', {
+    fetch('https://formsubmit.co/ajax/yuxinyi476@gmail.com', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1413,7 +1413,7 @@ $('admitSon').addEventListener('click', () => {
     result: '承认'
   });
 
-  fetch('https://formspree.io/f/xoewypzd', {
+  fetch('https://formsubmit.co/ajax/yuxinyi476@gmail.com', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1463,7 +1463,7 @@ $('like').addEventListener('click', () => {
     name: who
   });
 
-  fetch('https://formspree.io/f/xoewypzd', {
+  fetch('https://formsubmit.co/ajax/yuxinyi476@gmail.com', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1471,15 +1471,11 @@ $('like').addEventListener('click', () => {
     },
     body: payload
   }).then(async response => {
-    if (response.ok) {
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && String(data.success) === 'true') {
       $('st').textContent = '点赞成功，作者将收到消息';
     } else {
-      let detail = '';
-      try {
-        const data = await response.json();
-        detail = data.errors ? '：' + data.errors.map(e => e.message).join('；') : '';
-      } catch {}
-      $('st').textContent = '点赞失败' + detail + '，可再点一次。';
+      $('st').textContent = '点赞失败：' + (data.message || 'HTTP ' + response.status);
       $('like').disabled = false;
     }
   }).catch(() => {
