@@ -2167,6 +2167,14 @@ setInterval(loadLikes, 15000);
   el('chatText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) send(); });
 })();
 </script>
+<button type="button" id="danmakuBtn" style="position:fixed;right:14px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:92;width:auto;padding:12px 16px">💬 弹幕</button>
+<div id="danmakuPanel" hidden style="position:fixed;left:10px;right:10px;bottom:calc(126px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;z-index:93;padding:12px;border-radius:18px;background:#fff;color:#14282f;box-shadow:0 8px 32px rgba(0,0,0,.35)">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>发弹幕</b><button type="button" id="danmakuClose" style="width:auto;padding:6px 10px">关闭</button></div>
+  <div id="danmakuNameRow" style="display:flex;gap:8px;margin-bottom:8px"><input id="danmakuName" maxlength="12" placeholder="可选：填名字，不填就是匿名"><button type="button" id="danmakuNameSave" style="width:auto;padding:8px 14px">保存名字</button></div>
+  <div style="display:flex;gap:8px"><input id="danmakuText" maxlength="60" placeholder="输入要飘过的话…" autocomplete="off"><button type="button" id="danmakuSend" style="width:auto;padding:8px 14px">发送</button></div>
+  <p id="danmakuTip" style="margin:8px 0 0;font-size:13px;color:#b3261e"></p>
+</div>
+<div id="danmakuLayer" aria-hidden="true" style="position:fixed;inset:0;pointer-events:none;z-index:80;overflow:hidden"></div>
 <button type="button" id="setBtn" style="position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:90;width:auto;padding:12px 16px">⚙️ 设置</button>
 <div id="set" hidden style="position:fixed;left:10px;right:10px;bottom:calc(70px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;z-index:91;padding:16px;border-radius:18px;background:#fff;color:#14282f;box-shadow:0 8px 32px rgba(0,0,0,.35)">
   <b>设置</b>
@@ -2396,5 +2404,113 @@ setInterval(loadLikes, 15000);
   box.addEventListener('touchend', e => { if (!e.target.closest('button')) start(); });
 })();
 </script>
+<script>
+(() => {
+  const API = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/danmaku';
+  const el = id => document.getElementById(id);
+  const layer = el('danmakuLayer');
+  let nick = '';
+  let seen = new Set();
+  let timer = null;
+  let lastSend = 0;
+  const bad = /傻逼|煞笔|沙比|操你|草泥马|尼玛|fuck|shit|色情|裸聊|约炮|赌博|毒品/i;
+  const colors = ['#ff3b30','#007aff','#34c759','#ff9500','#af52de','#ff2d55','#5856d6'];
+
+  function readNick() {
+    try { return localStorage.getItem('brainRiddleNick') || localStorage.getItem('brainRiddleName') || ''; } catch { return ''; }
+  }
+  function saveNick(v) {
+    try {
+      localStorage.setItem('brainRiddleNick', v);
+      localStorage.setItem('brainRiddleName', v);
+    } catch {}
+  }
+  function paint() {
+    el('danmakuNameRow').style.display = 'flex';
+    el('danmakuText').disabled = false;
+    el('danmakuSend').disabled = false;
+  }
+  function spawn(item) {
+    if (!item || !item.text) return;
+    const d = document.createElement('div');
+    d.textContent = (item.name ? item.name + '：' : '') + item.text;
+    const top = 8 + Math.random() * Math.min(42, window.innerHeight * 0.38);
+    const duration = 8 + Math.random() * 5;
+    d.style.cssText = `position:absolute;left:100%;top:${top}px;white-space:nowrap;font-size:${16 + Math.random()*4}px;font-weight:800;color:${colors[Math.floor(Math.random()*colors.length)]};text-shadow:0 1px 3px rgba(255,255,255,.95),0 0 8px rgba(255,255,255,.8);animation:danmakuFly ${duration}s linear forwards;will-change:transform;`;
+    layer.appendChild(d);
+    d.addEventListener('animationend', () => d.remove());
+    setTimeout(() => d.remove(), (duration + 1) * 1000);
+  }
+  async function load(initial) {
+    try {
+      const r = await fetch(API + '?select=id,name,text,created_at&order=id.desc&limit=30', {
+        headers: { apikey: SB_KEY }, cache: 'no-store'
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const rows = (await r.json()).reverse();
+      rows.forEach(x => {
+        if (seen.has(x.id)) return;
+        seen.add(x.id);
+        if (initial) return;
+        spawn(x);
+      });
+      if (initial) rows.forEach(x => seen.add(x.id));
+      if (seen.size > 300) seen = new Set(rows.map(x => x.id));
+    } catch (e) {
+      el('danmakuTip').textContent = '弹幕加载失败：' + e.message;
+    }
+  }
+  async function send() {
+    const text = el('danmakuText').value.trim();
+    if (!text) return;
+    const displayName = nick || '匿名用户';
+    if (bad.test(text)) { el('danmakuTip').textContent = '请文明发言。'; return; }
+    if (Date.now() - lastSend < 2500) { el('danmakuTip').textContent = '发得太快了，等几秒。'; return; }
+    lastSend = Date.now();
+    try {
+      const r = await fetch(API, {
+        method: 'POST',
+        headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ name: displayName, text: text.slice(0, 60) })
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      el('danmakuText').value = '';
+      el('danmakuTip').textContent = '';
+      spawn({ name: displayName, text });
+      load(false);
+    } catch (e) {
+      el('danmakuTip').textContent = '没发出去：' + e.message;
+    }
+  }
+  function openPanel(open) {
+    el('danmakuPanel').hidden = !open;
+    clearInterval(timer);
+    if (open) {
+      load(true);
+      timer = setInterval(() => load(false), 2000);
+      setTimeout(() => el('danmakuText').focus(), 100);
+    }
+  }
+  nick = readNick();
+  el('danmakuName').value = nick;
+  paint();
+  el('danmakuNameSave').onclick = () => {
+    const v = el('danmakuName').value.replace(/[^\p{L}\p{N}_ ]/gu, '').trim().slice(0, 12);
+    if (!v || bad.test(v)) { el('danmakuTip').textContent = '请填一个文明的名字。'; return; }
+    nick = v; saveNick(v); el('danmakuTip').textContent = ''; paint();
+  };
+  el('danmakuSend').onclick = send;
+  el('danmakuText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) send(); });
+  el('danmakuBtn').onclick = () => openPanel(el('danmakuPanel').hidden);
+  el('danmakuClose').onclick = () => openPanel(false);
+  const style = document.createElement('style');
+  style.textContent = '@keyframes danmakuFly{from{transform:translateX(0)}to{transform:translateX(calc(-100vw - 100%))}}';
+  document.head.appendChild(style);
+  // 页面打开后也持续接收别人的弹幕；关闭面板不停止飘字。
+  load(true);
+  setInterval(() => load(false), 3000);
+})();
+</script>
+
 </body>
 </html>
