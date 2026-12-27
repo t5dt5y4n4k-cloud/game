@@ -146,9 +146,9 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-28 00:41</p>
+    <p id="updateTime">最后更新：2026-12-28 00:50</p>
     <ul id="updateLog">
-      <li>更新公告和梁杰财纪念弹窗都改为每次进入网页自动弹出。</li>
+      <li>梁杰财纪念弹窗先自动弹出，关闭后更新公告随后弹出。</li>
     </ul>
     <div class="agreement-actions"><button type="button" onclick="document.getElementById('news').classList.add('hidden')" style="background:#0b6b75!important;color:#fff!important">知道了</button><button type="button" id="openMemorialFromNews" style="background:#111!important;color:#fff!important">查看梁杰财纪念</button></div>
   </div>
@@ -178,7 +178,7 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
     <p style="text-align:left">三名嫌疑人已被捕并受到指控，案件仍在司法程序中。事件引起广泛关注，美国多地有民众集会悼念，呼吁公共交通安全。</p>
     <p>愿逝者安息。</p>
     <p style="color:#fff;font-size:22px;font-weight:800;letter-spacing:.15em">纽约，还我华人！</p>
-    <button type="button" onclick="document.getElementById('memorial').style.display='none'" style="width:100%;padding:14px;background:#fff!important;color:#000!important">关闭</button>
+    <button type="button" onclick="document.getElementById('memorial').style.display='none';document.querySelector('#memorial audio')?.pause()" style="width:100%;padding:14px;background:#fff!important;color:#000!important">关闭</button>
   </div>
 </div>
 <div id="loginGate" style="position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:linear-gradient(135deg,#0b6b75,#5b4b9a);color:#fff">
@@ -337,7 +337,7 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
     <details><summary>错题本</summary><ul id="wrong"></ul></details>
     <details><summary>我的徽章</summary><p id="badges"></p></details>
     <details><summary>得分趋势</summary><div id="chart"></div></details>
-    <details class="update-notice"><summary>更新公告</summary><p class="note" id="homeUpdateTime">最后更新：2026-12-28 00:41</p><p class="note" id="homeUpdateLog">更新公告和梁杰财纪念弹窗都改为每次进入网页自动弹出。</p><button type="button" class="secondary-btn" onclick="document.getElementById('news').classList.remove('hidden')">查看更新公告</button></details>
+    <details class="update-notice"><summary>更新公告</summary><p class="note" id="homeUpdateTime">最后更新：2026-12-28 00:50</p><p class="note" id="homeUpdateLog">梁杰财纪念弹窗先自动弹出，关闭后更新公告随后弹出。</p><button type="button" class="secondary-btn" onclick="document.getElementById('news').classList.remove('hidden')">查看更新公告</button></details>
     <details><summary>我最近 10 局</summary><ul id="history"></ul></details>
     <p class="note">成绩：名字和用时公开存在排行榜数据库；历史记录只存在本机。答题和反馈会发邮件给网页主人；点赞会保存到数据库。本站不收集位置。</p>
     <section class="leaderboard" aria-label="答题排行榜">
@@ -410,22 +410,29 @@ if (!agreementAccepted) showStartAgreement();
 $('agreeEnter').addEventListener('click', () => {
   try { localStorage.setItem(AGREEMENT_KEY, '1'); } catch {}
   hideStartAgreement();
-  document.getElementById('news').classList.remove('hidden');
 });
 // 每次打开/进入网页都自动显示更新公告
-window.addEventListener('pageshow', () => {
-  document.getElementById('news').classList.remove('hidden');
-});
-setTimeout(() => {
-  if (agreementAccepted) document.getElementById('news').classList.remove('hidden');
-}, 300);
-// 每次进入网页都自动弹出梁杰财纪念弹窗
+// 每次进入网页先弹出梁杰财纪念弹窗，关闭后再弹出更新公告
 window.addEventListener('load', () => {
   setTimeout(() => {
     const memorial = document.getElementById('memorial');
-    if (memorial) memorial.style.display = 'block';
+    if (memorial) {
+      memorial.style.display = 'block';
+      const playBtn = memorial.querySelector('button');
+      if (playBtn) playBtn.click();
+    }
   }, 500);
 });
+document.addEventListener('click', e => {
+  const memorial = document.getElementById('memorial');
+  if (!memorial || memorial.style.display === 'none') return;
+  if (e.target.closest('button') || e.target === memorial) {
+    setTimeout(() => {
+      const news = document.getElementById('news');
+      if (news) news.classList.remove('hidden');
+    }, 250);
+  }
+}, true);
 $('disagreeExit').addEventListener('click', () => {
   document.body.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font:18px system-ui;color:#14282f;background:#e7eef0">你已选择不同意，因此不能进入游戏。</div>';
 });
@@ -2378,7 +2385,18 @@ setInterval(loadLikes, 15000);
   box.firstElementChild.prepend(tip);
   const start = () => {
     if (!box.isConnected || box.style.display === 'none') return;
-    music.play().then(() => tip.remove()).catch(() => {});
+    music.play().then(() => tip.remove()).catch(() => {
+      // 浏览器拦截自动播放时，下一次任意点击会继续尝试
+      const retry = () => {
+        music.play().then(() => {
+          tip.remove();
+          document.removeEventListener('click', retry);
+          document.removeEventListener('touchend', retry);
+        }).catch(() => {});
+      };
+      document.addEventListener('click', retry);
+      document.addEventListener('touchend', retry);
+    });
   };
   const openMemorial = () => {
     box.style.display = 'block';
