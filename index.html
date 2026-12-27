@@ -122,13 +122,13 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
 </div>
 <style>
 #splash{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#0b6b75,#5b4b9a 55%,#c96f8a);color:#fff;font-size:22px;font-weight:700;animation:bye .5s 2s forwards}
-#sponsorIntro{position:fixed;inset:0;z-index:10001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;background:#f7f7fb;color:#171717;opacity:0;visibility:hidden;animation:sponsorShow 5.2s 2.35s forwards}
+#sponsorIntro{position:fixed;inset:0;z-index:10001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;background:#f7f7fb;color:#171717;opacity:0;visibility:hidden;animation:sponsorShow 8.3s 2.35s forwards}
 #sponsorIntro .sponsor-kicker{font-size:18px;letter-spacing:.35em;font-weight:700;color:#777;text-indent:.35em;opacity:0;animation:sponsorFade .45s .15s forwards}
 .sponsor-stage{position:relative;width:min(78vw,420px);height:220px;display:flex;align-items:center;justify-content:center}
 .sponsor-logo{position:absolute;max-width:78%;max-height:150px;object-fit:contain;opacity:0;transform:scale(.72);filter:grayscale(1)}
-.sponsor-dji{animation:sponsorPop .65s .55s forwards,sponsorOut .45s 1.55s forwards}
-.sponsor-lisen{animation:sponsorPop .65s 1.95s forwards,sponsorOut .45s 2.95s forwards}
-.sponsor-apple{font-size:132px;line-height:1;color:#111;animation:sponsorPop .65s 3.35s forwards,sponsorOut .45s 4.35s forwards}
+.sponsor-dji{max-width:68%!important;max-height:110px!important;animation:sponsorPop .65s .55s forwards,sponsorOut .45s 4.55s forwards}
+.sponsor-lisen{animation:sponsorPop .65s 5.05s forwards,sponsorOut .45s 6.05s forwards}
+.sponsor-apple{font-size:132px;line-height:1;color:#111;animation:sponsorPop .65s 6.45s forwards,sponsorOut .45s 7.45s forwards}
 @keyframes sponsorShow{0%{opacity:0;visibility:hidden}8%{opacity:1;visibility:visible}88%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
 @keyframes sponsorFade{to{opacity:1}}
 @keyframes sponsorPop{to{opacity:1;transform:scale(1);filter:grayscale(0)}}
