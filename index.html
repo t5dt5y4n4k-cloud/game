@@ -178,10 +178,28 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
   </div>
 </div>
 <style>.agreement-modal.hidden{display:none!important}#news .agreement-card{color:#14282f}</style>
+<section id="videoPage" hidden style="max-width:760px;margin:0 auto;padding:24px 16px 48px">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px">
+    <h1 style="margin:0;font-size:28px">🎬 视频专区</h1>
+    <button type="button" id="backFromVideo" class="secondary-btn">返回</button>
+  </div>
+  <p style="line-height:1.7;opacity:.82">这里是独立的视频页面。之后可以把视频链接或视频文件加到下面的列表里。</p>
+  <div id="videoList" style="display:grid;gap:16px;margin-top:20px"></div>
+  <p id="videoEmpty" style="text-align:center;opacity:.65;margin-top:28px">暂时还没有添加其他视频。</p>
+</section>
 <div id="loginGate" style="position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:linear-gradient(135deg,#0b6b75,#5b4b9a);color:#fff">
   <h2 style="margin:0">请先登录</h2>
   <p style="margin:0">用 Google 账号登录后才能进入。请用 Safari 或 Chrome 打开，微信里无法登录。</p>
   <button type="button" id="gateLogin" style="width:auto;padding:14px 28px;background:#fff!important;color:#14282f!important">用 Google 登录</button>
+  <div id="phoneLoginBox" style="width:min(360px,100%);display:grid;gap:10px;text-align:left">
+    <input id="phoneNumber" type="tel" inputmode="tel" autocomplete="tel" placeholder="西班牙手机号，例如 +34612345678" style="width:100%;padding:13px;border:0;border-radius:12px;color:#14282f">
+    <div style="display:grid;grid-template-columns:1fr auto;gap:10px">
+      <input id="phoneCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="短信验证码" style="width:100%;padding:13px;border:0;border-radius:12px;color:#14282f">
+      <button type="button" id="sendPhoneCode" style="padding:13px 14px;border:0;border-radius:12px;background:rgba(255,255,255,.18);color:#fff;white-space:nowrap">获取验证码</button>
+    </div>
+    <button type="button" id="phoneVerify" style="width:auto;padding:13px;background:#fff!important;color:#14282f!important">手机号登录</button>
+    <p id="phoneMsg" style="margin:0;min-height:20px;font-size:14px;text-align:center"></p>
+  </div>
   <a href="privacy.html" style="color:#fff">隐私政策</a>
 </div>
 <script>
@@ -190,6 +208,90 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
   try { if (JSON.parse(localStorage.getItem('brainRiddleUser'))) gate.style.display = 'none'; } catch {}
   document.getElementById('gateLogin').onclick = () => {
     location.href = 'https://vafemjzgljfdhnwylbrz.supabase.co/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname);
+  };
+
+  const AUTH_BASE = 'https://vafemjzgljfdhnwylbrz.supabase.co/auth/v1';
+  const AUTH_KEY = 'sb_publishable_gOlj3m5d-Wey8Yuou0SwDA_9LIIMO7n';
+  const phoneMsg = document.getElementById('phoneMsg');
+  const phoneNumber = document.getElementById('phoneNumber');
+  const phoneCode = document.getElementById('phoneCode');
+  const sendBtn = document.getElementById('sendPhoneCode');
+  const verifyBtn = document.getElementById('phoneVerify');
+  let countdown = 0, timer = null;
+
+  function normalizePhone(value) {
+    let v = value.trim().replace(/[\s-]/g, '');
+    if (!v.startsWith('+')) v = '+34' + v.replace(/^0+/, '');
+    return v;
+  }
+  function isSpanishPhone(phone) {
+    return /^\+34[67]\d{8}$/.test(phone);
+  }
+  function saveSession(data) {
+    const session = {
+      email: data.user?.email || data.email || '',
+      phone: data.user?.phone || data.phone || '',
+      access_token: data.access_token || '',
+      refresh_token: data.refresh_token || ''
+    };
+    localStorage.setItem('brainRiddleUser', JSON.stringify(session));
+    localStorage.removeItem('brainRiddleName');
+    localStorage.removeItem('brainRiddleNick');
+    localStorage.setItem('brainRiddleAskName', '1');
+    location.reload();
+  }
+  sendBtn.onclick = async () => {
+    if (countdown > 0) return;
+    const phone = normalizePhone(phoneNumber.value);
+    if (!isSpanishPhone(phone)) { phoneMsg.textContent = '目前只支持西班牙手机号（+34），格式例如 +34612345678。'; return; }
+    phoneMsg.textContent = '正在发送验证码…';
+    sendBtn.disabled = true;
+    try {
+      const r = await fetch(AUTH_BASE + '/otp', {
+        method: 'POST',
+        headers: {apikey: AUTH_KEY, 'Content-Type': 'application/json'},
+        body: JSON.stringify({phone, create_user: true})
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error_description || data.msg || data.message || '验证码发送失败');
+      phoneMsg.textContent = '验证码已发送，请查看短信。';
+      countdown = 60;
+      sendBtn.textContent = countdown + ' 秒后重发';
+      timer = setInterval(() => {
+        countdown--;
+        if (countdown <= 0) {
+          clearInterval(timer);
+          sendBtn.disabled = false;
+          sendBtn.textContent = '获取验证码';
+        } else {
+          sendBtn.textContent = countdown + ' 秒后重发';
+        }
+      }, 1000);
+    } catch (e) {
+      phoneMsg.textContent = e.message;
+      sendBtn.disabled = false;
+    }
+  };
+  verifyBtn.onclick = async () => {
+    const phone = normalizePhone(phoneNumber.value);
+    const token = phoneCode.value.trim();
+    if (!isSpanishPhone(phone)) { phoneMsg.textContent = '目前只支持西班牙手机号（+34）。'; return; }
+    if (!/^[0-9]{4,8}$/.test(token)) { phoneMsg.textContent = '请输入短信验证码。'; return; }
+    phoneMsg.textContent = '正在登录…';
+    verifyBtn.disabled = true;
+    try {
+      const r = await fetch(AUTH_BASE + '/verify', {
+        method: 'POST',
+        headers: {apikey: AUTH_KEY, 'Content-Type': 'application/json'},
+        body: JSON.stringify({type: 'sms', phone, token})
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error_description || data.msg || data.message || '验证码错误或已过期');
+      saveSession(data);
+    } catch (e) {
+      phoneMsg.textContent = e.message;
+      verifyBtn.disabled = false;
+    }
   };
 })();
 </script>
@@ -237,6 +339,7 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
     </div>
     <script>document.getElementById('switch').onclick = () => { const box = document.getElementById('modeBox'); box.hidden = !box.hidden; };</script>
     <button type="submit">进入</button>
+    <button type="button" id="openVideoPage" class="secondary-btn">🎬 视频专区</button>
     <details><summary>错题本</summary><ul id="wrong"></ul></details>
     <details><summary>我的徽章</summary><p id="badges"></p></details>
     <details><summary>得分趋势</summary><div id="chart"></div></details>
@@ -2090,7 +2193,8 @@ setInterval(loadLikes, 15000);
   const read = () => { try { return JSON.parse(localStorage.getItem('brainRiddleUser')); } catch { return null; } };
   const paint = () => {
     const u = read();
-    el('who').textContent = u ? '已登录：' + u.email : '未登录';
+    const account = u ? (u.email || u.phone || '已登录账号') : '未登录';
+    el('who').textContent = u ? '已登录：' + account : '未登录';
     el('google').textContent = u ? '退出登录' : '用 Google 登录';
   };
   el('google').onclick = () => {
@@ -2142,6 +2246,60 @@ setInterval(loadLikes, 15000);
       el('nameWarn').textContent = '登录成功！请给自己起一个名字，再点“保存名字”。';
     }
   } catch {}
+})();
+</script>
+<script>
+(() => {
+  const page = document.getElementById('videoPage');
+  const list = document.getElementById('videoList');
+  const empty = document.getElementById('videoEmpty');
+  const homeForm = document.getElementById('nameForm');
+  const back = document.getElementById('backFromVideo');
+  const open = document.getElementById('openVideoPage');
+  const videos = [];
+  function render() {
+    list.innerHTML = '';
+    empty.hidden = videos.length > 0;
+    videos.forEach((item, index) => {
+      const card = document.createElement('article');
+      card.style.cssText = 'border:1px solid rgba(128,128,128,.25);border-radius:16px;padding:14px;background:rgba(255,255,255,.08)';
+      const title = document.createElement('h3');
+      title.textContent = item.title || ('视频 ' + (index + 1));
+      title.style.margin = '0 0 10px';
+      if (item.url && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(item.url)) {
+        const video = document.createElement('video');
+        video.src = item.url;
+        video.controls = true;
+        video.playsInline = true;
+        video.style.cssText = 'width:100%;border-radius:12px;background:#000';
+        card.appendChild(video);
+      } else if (item.url) {
+        const a = document.createElement('a');
+        a.href = item.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = '打开视频';
+        a.className = 'secondary-btn';
+        a.style.display = 'inline-block';
+        card.appendChild(a);
+      }
+      card.prepend(title);
+      list.appendChild(card);
+    });
+  }
+  function show() {
+    page.hidden = false;
+    if (homeForm) homeForm.hidden = true;
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+  function hide() {
+    page.hidden = true;
+    if (homeForm) homeForm.hidden = false;
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+  if (open) open.addEventListener('click', show);
+  if (back) back.addEventListener('click', hide);
+  render();
 })();
 </script>
 </body>
