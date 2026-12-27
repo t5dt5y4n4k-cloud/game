@@ -1585,9 +1585,6 @@ $('like').addEventListener('click', async () => {
   $('like').textContent = '发送中…';
   $('st').textContent = '正在发送邮件，请稍等';
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20000);
-
   try {
     const params = new URLSearchParams({
       _subject: subject,
@@ -1601,8 +1598,7 @@ $('like').addEventListener('click', async () => {
         'Accept': 'application/json',
         'Content-Type': 'application/x-www-form-urlencoded'
       },
-      body: params,
-      signal: controller.signal
+      body: params
     });
 
     const data = await response.json().catch(() => ({}));
@@ -1619,15 +1615,11 @@ $('like').addEventListener('click', async () => {
   } catch (error) {
     $('like').disabled = false;
     $('like').textContent = '重新点赞';
-    if (error.name === 'AbortError') {
-      $('st').textContent = '发送失败：等待超时，服务器没有在 20 秒内响应';
-    } else if (error.name === 'TypeError') {
+    if (error.name === 'TypeError') {
       $('st').textContent = '发送失败：网络连接或跨域请求被阻止（' + error.message + '）';
     } else {
       $('st').textContent = '发送失败：' + error.message;
     }
-  } finally {
-    clearTimeout(timeout);
   }
 });$('out').addEventListener('click', () => {
   $('like').disabled = false;
