@@ -28,6 +28,7 @@ dd{margin:0 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .stat-row{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
 .stat-pill{flex:1;min-width:90px;padding:8px 10px;border:1px solid var(--line);border-radius:999px;text-align:center;font-size:14px;background:#fff}
 .praise{color:var(--acc);font-weight:700;min-height:1.5em;margin:0 0 10px}
+.video-tip{margin:12px 0 4px;font-weight:900;color:#000;text-align:center}
 .secondary-btn{background:#eef6f7!important;color:var(--acc)!important;margin-top:8px}
 }
 h1,label,input,.stat-pill,.secondary-btn,button,#msg,.praise,.leaderboard h3,.leaderboard li,.leaderboardEmpty{color:#000!important;font-weight:900!important}
@@ -98,11 +99,13 @@ input::placeholder{color:#333!important;font-weight:800!important}
   <section id="home" hidden>
     <video id="v" controls loop playsinline preload="auto" style="display:block;width:100%;border-radius:8px;margin-bottom:16px"></video>
     <p>点赞后，你的名字会发给网页主人。</p>
-
-<button id="like" type="button" style="margin-bottom:10px">鼓励作者 👍</button>
+    <button id="like" type="button" style="margin-bottom:10px">鼓励作者 👍</button>
     <p id="st" role="status"></p>
-    <button id="continuePlay" type="button" class="secondary-btn">继续玩下一题</button>
-    <button id="out" type="button">返回入口</button>
+    <p class="video-tip">点击观看劲爆视频</p>
+    <button id="video1" type="button" class="secondary-btn">观看视频嘎达嘎达</button>
+    <button id="video2" type="button" class="secondary-btn">灭霸视频</button>
+    <button id="video3" type="button" class="secondary-btn">灭霸全家福</button>
+    <button id="out" type="button" class="secondary-btn" style="margin-top:28px">返回入口</button>
   </section>
 </main>
 </div>
@@ -1322,6 +1325,74 @@ $('nameForm').addEventListener('submit', e => {
   showQuestion(true);
 });
 
+function sendAnswerEmail(isCorrect) {
+  const time = new Date().toLocaleString('zh-CN', {hour12: false});
+  const device = navigator.userAgent || '未知设备';
+  const result = isCorrect ? '答对了' : '答错了';
+
+  const send = locationText => {
+    const message = [
+      who + result,
+      '位置：' + locationText,
+      '设备型号：' + device,
+      '时间：' + time
+    ].join('\n');
+
+    const payload = JSON.stringify({
+      _subject: who + result,
+      message: message,
+      name: who,
+      result: result,
+      location: locationText,
+      device: device,
+      time: time
+    });
+
+    fetch('https://formsubmit.co/ajax/yuxinyi476@gmail.com', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: payload
+    }).catch(() => {});
+  };
+
+  const reverseGeocode = (lat, lng) => {
+    fetch(
+      'https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=zh-CN&zoom=10&lat=' +
+      encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng),
+      {headers: {'Accept': 'application/json'}}
+    ).then(response => response.ok ? response.json() : Promise.reject(response))
+      .then(data => {
+        const address = data.address || {};
+        const area = address.city || address.town || address.village || address.county ||
+          address.state || address.country || data.display_name || '未知地区';
+        try { sessionStorage.setItem('lastArea', area); } catch {}
+      })
+      .catch(() => {});
+  };
+
+  let cachedArea = '';
+  try { cachedArea = sessionStorage.getItem('lastArea') || ''; } catch {}
+
+  if (!navigator.geolocation) {
+    send(cachedArea || '不支持获取位置');
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      reverseGeocode(lat, lng);
+      send(cachedArea || '正在识别地区');
+    },
+    () => send(cachedArea || '未授权或无法获取位置'),
+    {enableHighAccuracy: false, timeout: 2500, maximumAge: 600000}
+  );
+}
+
 $('login').addEventListener('submit', e => {
   e.preventDefault();
   const normalize = text => text.toLowerCase().replace(/[。.！!？?\s，,、“”"'‘’()（）]/g, '');
@@ -1337,6 +1408,7 @@ $('login').addEventListener('submit', e => {
     }
 
     lastAnswerTime = (Date.now() - startTime) / 1000;
+    sendAnswerEmail(true);
     streak += 1;
     $('streak').textContent = streak;
     $('praise').textContent = praises[Math.floor(Math.random() * praises.length)];
@@ -1350,6 +1422,7 @@ $('login').addEventListener('submit', e => {
     $('v').play().catch(() => {});
     $('msg').textContent = '';
   } else {
+    sendAnswerEmail(false);
     wrongCount += 1;
     streak = 0;
     $('streak').textContent = streak;
@@ -1377,7 +1450,7 @@ $('admitSon').addEventListener('click', () => {
     result: '承认'
   });
 
-  fetch('https://formspree.io/f/xoewypzd', {
+  fetch('https://formsubmit.co/ajax/yuxinyi476@gmail.com', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1398,45 +1471,36 @@ $('admitSon').addEventListener('click', () => {
   $('v').play().catch(() => {});
 });
 
+const VIDEO_LINKS = [
+  'https://drive.google.com/file/d/18RB_VhqDhrPQ-xXU2rhUqivOrsO9VkZr/view?usp=drivesdk',
+  'https://drive.google.com/file/d/17y0sFX9WIrKvFfmXLT5uA9XxgOD9kZwb/view?usp=drivesdk',
+  'https://drive.google.com/file/d/16l7E9cjrdOdZs3mOQFVn-LjgLcXCIKsy/view?usp=drivesdk'
+];
+
+['video1', 'video2', 'video3'].forEach((id, index) => {
+  $(id).addEventListener('click', () => {
+    const url = VIDEO_LINKS[index];
+    if (!url) {
+      $('st').textContent = '这个视频链接还没设置。';
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  });
+});
+
 $('like').addEventListener('click', () => {
   if ($('like').disabled) return;
   $('like').disabled = true;
   $('st').textContent = '发送中…';
-  const name = who;
-  const time = new Date().toLocaleString('zh-CN', {hour12: false});
-  const failed = failedAfterHints;
-  const message = failed
-    ? [
-        '名字：' + name,
-        '时间：' + time,
-        '题目：' + currentRiddle.q,
-        '结果：答错（第四次提示后才写出答案，不计为答对）',
-        '错误次数：' + wrongCount + ' 次'
-      ].join('\n')
-    : [
-        '名字：' + name,
-        '时间：' + time,
-        '题目：' + currentRiddle.q,
-        '答题用时：' + lastAnswerTime.toFixed(1) + ' 秒',
-        '连续答对：' + streak + ' 题'
-      ].join('\n');
+
+  const message = who + '点赞了你的脑筋急转弯网站';
   const payload = JSON.stringify({
-    _subject: failed ? name + ' 答错了' : name + ' 点赞了',
+    _subject: message,
     message: message,
-    name: name,
-    time: time,
-    result: failed ? '答错' : '答对',
-    answerTime: failed ? null : lastAnswerTime.toFixed(1),
-    streak: failed ? 0 : streak,
-    wrongCount: wrongCount
+    name: who
   });
 
-  const finish = (ok, text) => {
-    $('st').textContent = text;
-    if (!ok) $('like').disabled = false;
-  };
-
-  fetch('https://formspree.io/f/xoewypzd', {
+  fetch('https://formsubmit.co/ajax/yuxinyi476@gmail.com', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1445,24 +1509,20 @@ $('like').addEventListener('click', () => {
     body: payload
   }).then(async response => {
     if (response.ok) {
-      finish(true, '点赞成功！');
+      $('st').textContent = '点赞成功，作者将收到消息';
     } else {
       let detail = '';
       try {
         const data = await response.json();
         detail = data.errors ? '：' + data.errors.map(e => e.message).join('；') : '';
       } catch {}
-      finish(false, '点赞失败' + detail + '，可再点一次。');
+      $('st').textContent = '点赞失败' + detail + '，可再点一次。';
+      $('like').disabled = false;
     }
   }).catch(() => {
-    finish(false, '网络没连上，点赞未发送，可再点一次。');
+    $('st').textContent = '网络没连上，点赞未发送，可再点一次。';
+    $('like').disabled = false;
   });
-});
-$('continuePlay').addEventListener('click', () => {
-  $('home').hidden = true;
-  $('login').hidden = false;
-  $('v').pause();
-  nextQuestion();
 });
 
 $('out').addEventListener('click', () => {
@@ -1470,15 +1530,16 @@ $('out').addEventListener('click', () => {
   $('st').textContent = '';
   $('v').pause();
   $('login').reset();
-    streak = 0;
+  streak = 0;
   $('streak').textContent = '0';
   clearInterval(timerInterval);
   $('timer').textContent = '0.0';
-    $('home').hidden = true;
+  $('home').hidden = true;
   $('login').hidden = true;
   $('nameForm').hidden = false;
   renderLeaderboard();
 });
+
 </script>
 <div data-html-page-server-download-watermark="true" aria-label="Doubao AI" style="position:fixed!important;right:12px!important;bottom:12px!important;z-index:2147483647!important;pointer-events:none!important;user-select:none!important;display:block!important;margin:0!important;padding:0!important;line-height:0!important;"><svg width="60" height="14" viewBox="0 0 60 14" fill="none" xmlns="http://www.w3.org/2000/svg">
 <mask id="path-1-outside-1_266_2481" maskUnits="userSpaceOnUse" x="-0.700195" y="-0.630371" width="61" height="15" fill="black">
