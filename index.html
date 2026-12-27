@@ -157,6 +157,21 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
   </div>
 </div>
 <style>.agreement-modal.hidden{display:none!important}#news .agreement-card{color:#14282f}</style>
+<div id="loginGate" style="position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:linear-gradient(135deg,#0b6b75,#5b4b9a);color:#fff">
+  <h2 style="margin:0">请先登录</h2>
+  <p style="margin:0">用 Google 账号登录后才能进入。请用 Safari 或 Chrome 打开，微信里无法登录。</p>
+  <button type="button" id="gateLogin" style="width:auto;padding:14px 28px;background:#fff!important;color:#14282f!important">用 Google 登录</button>
+  <a href="privacy.html" style="color:#fff">隐私政策</a>
+</div>
+<script>
+(() => {
+  const gate = document.getElementById('loginGate');
+  try { if (JSON.parse(localStorage.getItem('brainRiddleUser'))) gate.style.display = 'none'; } catch {}
+  document.getElementById('gateLogin').onclick = () => {
+    location.href = 'https://vafemjzgljfdhnwylbrz.supabase.co/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname);
+  };
+})();
+</script>
 <div id="gate" class="agreement-modal" style="z-index:9999">
   <div class="agreement-card" style="color:#14282f">
     <h2>请输入密钥</h2>
@@ -2058,7 +2073,7 @@ setInterval(loadLikes, 15000);
     el('google').textContent = u ? '退出登录' : '用 Google 登录';
   };
   el('google').onclick = () => {
-    if (read()) { try { localStorage.removeItem('brainRiddleUser'); } catch {} paint(); return; }
+    if (read()) { try { localStorage.removeItem('brainRiddleUser'); } catch {} location.reload(); return; }
     location.href = BASE + '/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname);
   };
   paint();
