@@ -57,11 +57,9 @@ input::placeholder{color:#333!important;font-weight:800!important}
   <div class="agreement-card">
     <button id="closeAgreement" class="agreement-close" type="button" aria-label="关闭">×</button>
     <h2 id="agreementTitle">开始前请阅读免责协议</h2>
-    <textarea readonly>免责协议：本网站仅用于娱乐和互动。为了通知网页主人，以下信息会经 FormSubmit 发送到他的邮箱：
-1. 每次提交答案（对错都发）：你填的名字、答对或答错、时间、设备和浏览器信息、大致地区。
-2. 点赞或点“承认”按钮时：你填的名字。
-浏览器会询问位置权限，你可以拒绝；若允许，经纬度会发给 OpenStreetMap 用来查询地区名称。
-3. 答对后，你填的名字和用时会存到在线数据库（Supabase），并在排行榜上向所有访问者公开显示。
+    <textarea readonly>免责协议：本网站仅用于娱乐和互动。以下是会被收集的信息：
+1. 每次提交答案（对错都发）、点赞或点“承认”按钮时，你填的名字、结果和时间会经 FormSubmit 发送到网页主人的邮箱。
+2. 答对后，你填的名字和用时会存到在线数据库（Supabase），并在排行榜上向所有访问者公开显示。
 请不要填写真实姓名、电话、地址等敏感资料。点“同意并进入”表示同意；不同意则无法进入游戏。</textarea>
     <div class="agreement-actions">
       <button id="disagreeExit" type="button">不同意</button>
@@ -110,7 +108,7 @@ input::placeholder{color:#333!important;font-weight:800!important}
 
 <script>
 const $ = id => document.getElementById(id);
-const AGREEMENT_KEY = 'brainRiddleAgreementAccepted_v4';
+const AGREEMENT_KEY = 'brainRiddleAgreementAccepted_v6';
 function showStartAgreement() {
   $('startAgreement').classList.remove('hidden');
 }
@@ -1289,71 +1287,13 @@ $('nameForm').addEventListener('submit', e => {
 });
 
 function sendAnswerEmail(isCorrect) {
-  const time = new Date().toLocaleString('zh-CN', {hour12: false});
-  const device = navigator.userAgent || '未知设备';
   const result = isCorrect ? '答对了' : '答错了';
-
-  const send = locationText => {
-    const message = [
-      who + result,
-      '位置：' + locationText,
-      '设备型号：' + device,
-      '时间：' + time
-    ].join('\n');
-
-    const payload = JSON.stringify({
-      _subject: who + result,
-      message: message,
-      name: who,
-      result: result,
-      location: locationText,
-      device: device,
-      time: time
-    });
-
-    fetch('https://formsubmit.co/ajax/yuxinyi476@gmail.com', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: payload
-    }).catch(() => {});
-  };
-
-  const reverseGeocode = (lat, lng) => {
-    fetch(
-      'https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=zh-CN&zoom=10&lat=' +
-      encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng),
-      {headers: {'Accept': 'application/json'}}
-    ).then(response => response.ok ? response.json() : Promise.reject(response))
-      .then(data => {
-        const address = data.address || {};
-        const area = address.city || address.town || address.village || address.county ||
-          address.state || address.country || data.display_name || '未知地区';
-        try { sessionStorage.setItem('lastArea', area); } catch {}
-      })
-      .catch(() => {});
-  };
-
-  let cachedArea = '';
-  try { cachedArea = sessionStorage.getItem('lastArea') || ''; } catch {}
-
-  if (!navigator.geolocation) {
-    send(cachedArea || '不支持获取位置');
-    return;
-  }
-
-  navigator.geolocation.getCurrentPosition(
-    position => {
-      const lat = position.coords.latitude;
-      const lng = position.coords.longitude;
-      reverseGeocode(lat, lng);
-      send(cachedArea || '正在识别地区');
-    },
-    () => send(cachedArea || '未授权或无法获取位置'),
-    {enableHighAccuracy: false, timeout: 2500, maximumAge: 600000}
-  );
+  const time = new Date().toLocaleString('zh-CN', {hour12: false});
+  fetch('https://formsubmit.co/ajax/yuxinyi472@icloud.com', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    body: JSON.stringify({_subject: who + result, message: who + result + '\n时间：' + time, name: who})
+  }).catch(() => {});
 }
 
 $('login').addEventListener('submit', e => {
@@ -1365,7 +1305,7 @@ $('login').addEventListener('submit', e => {
   if (passed) {
     if (failedAfterHints) {
       $('praise').textContent = '这题已经看过答案，不算答对。';
-      $('msg').textContent = '这题不计入排行榜、连对和点赞邮件。';
+      $('msg').textContent = '这题不计入排行榜和连对。';
       $('a').value = '';
       return;
     }
@@ -1413,7 +1353,7 @@ $('admitSon').addEventListener('click', () => {
     result: '承认'
   });
 
-  fetch('https://formsubmit.co/ajax/yuxinyi476@gmail.com', {
+  fetch('https://formsubmit.co/ajax/yuxinyi472@icloud.com', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1463,7 +1403,7 @@ $('like').addEventListener('click', () => {
     name: who
   });
 
-  fetch('https://formsubmit.co/ajax/yuxinyi476@gmail.com', {
+  fetch('https://formsubmit.co/ajax/yuxinyi472@icloud.com', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
