@@ -130,6 +130,7 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
 1. 每次提交答案（对错都发）或点“承认”按钮时，你填的名字、结果和时间会经 FormSubmit 发送到网页主人的邮箱。点赞时，名字、时间和设备类型会保存到 Supabase，并通知作者。
 2. 答对后，你填的名字和用时会存到在线数据库（Supabase），并在排行榜上向所有访问者公开显示。
 点题目反馈按钮时，你的名字、题目和反馈内容也会经 FormSubmit 发给网页主人。
+聊天室的昵称和消息会保存在 Supabase，所有访问者都能看到。
 请不要填写真实姓名、电话、地址等敏感资料。点“同意并进入”表示同意；不同意则无法进入游戏。</textarea>
     <button type="button" id="human" onclick="this.textContent='✅ 已验证'" style="width:100%;padding:12px;margin:10px 0">⬜ 我是真人</button>
     <div class="agreement-actions">
@@ -1921,6 +1922,68 @@ async function loadLikes() {
 }
 loadLikes();
 setInterval(loadLikes, 15000);
+</script>
+<button type="button" id="chatBtn">💬 聊天</button>
+<div id="chat" hidden>
+  <div id="chatHead"><b>聊天室（所有人可见）</b><span id="chatClose">✕</span></div>
+  <ul id="chatList"></ul>
+  <p id="chatTip" role="status"></p>
+  <div id="chatRow"><input id="chatText" maxlength="100" placeholder="说点什么…" autocomplete="off"><button type="button" id="chatSend">发送</button></div>
+</div>
+<style>
+#chatBtn{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:90;width:auto;padding:12px 16px}
+#chat{position:fixed;left:10px;right:10px;bottom:calc(70px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;height:55vh;z-index:90;display:flex;flex-direction:column;padding:10px;border-radius:18px;background:#fff;color:#14282f;box-shadow:0 8px 32px rgba(0,0,0,.35)}
+#chat[hidden]{display:none}
+#chatHead,#chatRow{display:flex;gap:8px;justify-content:space-between}
+#chatList{flex:1;overflow-y:auto;list-style:none;margin:8px 0;padding:0;word-break:break-word}
+#chatList li{margin-bottom:6px}
+#chatTip{margin:0;font-size:13px;color:#b3261e}
+#chat input,#chat button{color:#14282f!important;background:#eef3f4!important;font-size:16px;margin:0}
+#chat input{flex:1;min-width:0;width:auto}
+#chat #chatRow button{width:auto;padding:8px 14px}
+</style>
+<script>
+(() => {
+  const URL_ = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/messages';
+  const el = id => document.getElementById(id);
+  let timer, last = '', sentAt = 0;
+  async function load() {
+    try {
+      const r = await fetch(URL_ + '?select=id,name,text&order=id.desc&limit=50', {headers: {apikey: SB_KEY}, cache: 'no-store'});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const rows = (await r.json()).reverse();
+      const sign = rows.map(x => x.id).join();
+      if (sign === last) return;
+      last = sign;
+      el('chatList').innerHTML = '';
+      rows.forEach(x => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = x.name + '：'; li.append(b, x.text); el('chatList').appendChild(li); });
+      el('chatList').scrollTop = el('chatList').scrollHeight;
+    } catch (e) { el('chatTip').textContent = '聊天加载失败（' + e.message + '）'; }
+  }
+  async function send() {
+    const text = el('chatText').value.trim();
+    if (!text) return;
+    if (Date.now() - sentAt < 3000) { el('chatTip').textContent = '发得太快了，等几秒。'; return; }
+    if (/傻逼|煞笔|操你|草泥马|尼玛|fuck|shit/i.test(text)) { el('chatTip').textContent = '请文明发言。'; return; }
+    sentAt = Date.now();
+    const name = (el('n').value.trim() || '匿名朋友').slice(0, 20);
+    try {
+      const r = await fetch(URL_, {method: 'POST', headers: {apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal'}, body: JSON.stringify({name, text})});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      el('chatText').value = '';
+      el('chatTip').textContent = '';
+      load();
+    } catch (e) { el('chatTip').textContent = '没发出去（' + e.message + '）'; }
+  }
+  el('chatBtn').onclick = () => {
+    el('chat').hidden = !el('chat').hidden;
+    clearInterval(timer);
+    if (!el('chat').hidden) { last = ''; load(); timer = setInterval(load, 2000); }
+  };
+  el('chatClose').onclick = () => el('chatBtn').click();
+  el('chatSend').onclick = send;
+  el('chatText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) send(); });
+})();
 </script>
 </body>
 </html>
