@@ -183,21 +183,14 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
     <h1 style="margin:0;font-size:28px">🎬 视频专区</h1>
     <button type="button" id="backFromVideo" class="secondary-btn">返回</button>
   </div>
-  <p style="line-height:1.7;opacity:.82">这里是独立的视频页面。之后可以把视频链接或视频文件加到下面的列表里。</p>
   <div id="videoList" style="display:grid;gap:16px;margin-top:20px"></div>
-  <div id="driveVideoCard" style="border:1px solid rgba(128,128,128,.25);border-radius:16px;padding:14px;background:rgba(255,255,255,.08)">
-    <h3 style="margin:0 0 10px">Google Drive 视频</h3>
-    <div style="position:relative;width:100%;padding-top:56.25%;border-radius:12px;overflow:hidden;background:#000">
-      <iframe
-        src="https://drive.google.com/file/d/18RB_VhqDhrPQ-xXU2rhUqivOrsO9VkZr/preview"
-        allow="autoplay; fullscreen; encrypted-media"
-        allowfullscreen
-        style="position:absolute;inset:0;width:100%;height:100%;border:0">
-      </iframe>
-    </div>
-    <p style="font-size:13px;opacity:.72;margin:10px 0 0">如果无法播放，请确认当前网络可以访问 Google Drive。</p>
-  </div>
-  <p id="videoEmpty" style="text-align:center;opacity:.65;margin-top:28px">暂时还没有添加其他视频。</p>
+  <div style="display:grid;gap:16px">
+<div><h3 style="margin:0 0 10px">视频 1</h3><video id="zone1" controls playsinline preload="metadata" style="width:100%;max-height:60vh;border-radius:12px;background:#000"></video></div>
+<div><h3 style="margin:0 0 10px">视频 2</h3><video id="zone2" controls playsinline preload="metadata" style="width:100%;max-height:60vh;border-radius:12px;background:#000"></video></div>
+<div><h3 style="margin:0 0 10px">视频 3</h3><video id="zone3" controls playsinline preload="metadata" style="width:100%;max-height:60vh;border-radius:12px;background:#000"></video></div>
+<div><h3 style="margin:0 0 10px">视频 4</h3><video id="zone4" controls playsinline preload="metadata" style="width:100%;max-height:60vh;border-radius:12px;background:#000"></video></div>
+</div>
+<p id="videoEmpty" hidden></p>
 </section>
 <div id="loginGate" style="position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:linear-gradient(135deg,#0b6b75,#5b4b9a);color:#fff">
   <h2 style="margin:0">请先登录</h2>
@@ -2312,6 +2305,23 @@ setInterval(loadLikes, 15000);
   if (open) open.addEventListener('click', show);
   if (back) back.addEventListener('click', hide);
   render();
+})();
+</script>
+<script>
+(() => {
+  const vids = [1, 2, 3, 4].map(n => document.getElementById('zone' + n));
+  let ready = false;
+  document.getElementById('openVideoPage').addEventListener('click', () => {
+    if (ready) return;
+    ready = true;
+    vids[0].src = document.getElementById('v').src;
+    [1, 2, 3].forEach(n => {
+      const bin = atob(document.getElementById('data-video' + n).textContent);
+      vids[n].src = URL.createObjectURL(new Blob([Uint8Array.from(bin, c => c.charCodeAt(0))], {type: 'video/mp4'}));
+    });
+  });
+  vids.forEach(v => v.addEventListener('play', () => vids.forEach(o => { if (o !== v) o.pause(); })));
+  document.getElementById('backFromVideo').addEventListener('click', () => vids.forEach(v => v.pause()));
 })();
 </script>
 </body>
