@@ -150,9 +150,9 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-28 02:35</p>
+    <p id="updateTime">最后更新：2026-12-28 02:48</p>
     <ul id="updateLog">
-      <li>修复游戏入口被主页样式污染的问题，游戏界面独立隔离；摇杆支持八方向斜向移动，人物会朝移动方向转身，并升级 M4、角色装备、掩体、建筑、光影和战场场景。</li>
+      <li>修复横屏后转向层遮挡按钮导致点不动的问题，摇杆、开火和检视优先响应；游戏界面独立隔离；摇杆支持八方向斜向移动，人物会朝移动方向转身，并升级 M4、角色装备、掩体、建筑、光影和战场场景。</li>
       <li>删除错题本、我的徽章、得分趋势和最近 10 局入口，只保留更新公告。</li>
       <li>弹幕和反馈移到右上角；设置和聊天保留在底部。</li>
       <li>新增全局文明用语过滤，支持拼音、拆字、符号和常见外语变体；命中后替换为星号并弹窗警告。</li>
@@ -2929,7 +2929,9 @@ function closeNews() {
 #pg_fire,#pg_inspect{position:fixed!important;right:28px!important;border-radius:50%!important;border:2px solid rgba(255,255,255,.3)!important;color:#fff!important;font-weight:900!important;z-index:6!important;pointer-events:auto!important;box-shadow:0 10px 28px rgba(0,0,0,.25)!important;font-size:15px!important;line-height:1.2!important}
 #pg_fire{bottom:calc(42px + env(safe-area-inset-bottom))!important;width:92px!important;height:92px!important;background:radial-gradient(circle at 35% 30%,#fb7185,#be123c)!important}
 #pg_inspect{bottom:calc(150px + env(safe-area-inset-bottom))!important;width:72px!important;height:72px!important;background:radial-gradient(circle at 35% 30%,#38bdf8,#0369a1)!important}
-#pg_aimZone{position:fixed!important;right:0!important;top:0!important;width:62vw!important;height:100%!important;z-index:3!important;pointer-events:auto!important}
+#pg_aimZone{position:fixed!important;right:0!important;top:0!important;width:58vw!important;height:100%!important;z-index:2!important;pointer-events:auto!important}
+#pg_joystick,#pg_fire,#pg_inspect{z-index:8!important;touch-action:none!important}
+#pg_start,#pg_rotate{z-index:30!important}
 #pg_toast{position:fixed!important;left:50%!important;top:16%!important;transform:translateX(-50%)!important;z-index:10!important;background:rgba(15,23,42,.82)!important;border:1px solid rgba(255,255,255,.18)!important;padding:10px 16px!important;border-radius:999px!important;font-weight:800!important;opacity:0!important;transition:.2s!important;pointer-events:none!important;color:#fff!important}
 #pg_toast.show{opacity:1!important}
 #pg_start{position:absolute!important;inset:0!important;z-index:20!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:24px!important;background:radial-gradient(circle at 50% 30%,rgba(30,64,175,.72),rgba(2,6,23,.94))!important;backdrop-filter:blur(10px)!important}
@@ -3253,8 +3255,16 @@ function closeNews() {
   joy.addEventListener('touchend',joyEnd);joy.addEventListener('touchcancel',joyEnd);
 
   const aim=$('pg_aimZone');let aimId=null,lx=0,ly=0;
-  aim.addEventListener('touchstart',e=>{e.preventDefault();aimId=e.changedTouches[0].identifier;lx=e.changedTouches[0].clientX;ly=e.changedTouches[0].clientY;},{passive:false});
-  aim.addEventListener('touchmove',e=>{e.preventDefault();const t=[...e.changedTouches].find(x=>x.identifier===aimId);if(!t)return;yaw-=(t.clientX-lx)*.0042;pitch-=(t.clientY-ly)*.0032;pitch=Math.max(-.55,Math.min(.45,pitch));lx=t.clientX;ly=t.clientY;},{passive:false});
+  aim.addEventListener('touchstart',e=>{
+      const t=e.changedTouches[0];
+      const el=document.elementFromPoint(t.clientX,t.clientY);
+      if(el && el.closest('#pg_joystick,#pg_fire,#pg_inspect,#pg_start,#pg_rotate')) return;
+      e.preventDefault();aimId=t.identifier;lx=t.clientX;ly=t.clientY;
+    },{passive:false});
+  aim.addEventListener('touchmove',e=>{
+      const t=[...e.changedTouches].find(x=>x.identifier===aimId);if(!t)return;
+      e.preventDefault();yaw-=(t.clientX-lx)*.0042;pitch-=(t.clientY-ly)*.0032;pitch=Math.max(-.55,Math.min(.45,pitch));lx=t.clientX;ly=t.clientY;
+    },{passive:false});
   aim.addEventListener('touchend',()=>aimId=null);
 
   $('pg_fire').addEventListener('touchstart',e=>{e.preventDefault();firing=true;shoot();},{passive:false});
@@ -3283,6 +3293,13 @@ function closeNews() {
   const modal=document.getElementById('pg_gameModal');
   let loaded=false;
   window.closePirateGame=function(){modal.hidden=true;document.body.style.overflow='';};
+
+document.querySelectorAll('#pg_joystick,#pg_fire,#pg_inspect').forEach(el=>{
+  el.addEventListener('touchstart',e=>e.stopPropagation(),{capture:true,passive:false});
+  el.addEventListener('touchmove',e=>e.stopPropagation(),{capture:true,passive:false});
+  el.addEventListener('touchend',e=>e.stopPropagation(),{capture:true,passive:false});
+});
+
   if(btn) btn.addEventListener('click',function(){
     modal.hidden=false;
     document.body.style.overflow='hidden';
