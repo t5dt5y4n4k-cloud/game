@@ -150,9 +150,9 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-28 02:58</p>
+    <p id="updateTime">最后更新：2026-12-28 03:10</p>
     <ul id="updateLog">
-      <li>修复横屏后开始按钮无法点击的问题，开始层置顶并使用 pointer/touch/click 三重响应；摇杆、开火和检视优先响应；游戏界面独立隔离；摇杆支持八方向斜向移动，人物会朝移动方向转身，并升级 M4、角色装备、掩体、建筑、光影和战场场景。</li>
+      <li>补上 Three.js 加载并修复点击开始无反应的问题；开始层置顶，初始化失败时显示具体原因；游戏界面独立隔离；摇杆支持八方向斜向移动，人物会朝移动方向转身，并升级 M4、角色装备、掩体、建筑、光影和战场场景。</li>
       <li>删除错题本、我的徽章、得分趋势和最近 10 局入口，只保留更新公告。</li>
       <li>弹幕和反馈移到右上角；设置和聊天保留在底部。</li>
       <li>新增全局文明用语过滤，支持拼音、拆字、符号和常见外语变体；命中后替换为星号并弹窗警告。</li>
@@ -2915,7 +2915,7 @@ function closeNews() {
 #pg_gameModal,#pg_gameModal *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 #pg_gameModal{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;overflow:hidden!important;background:#07111f!important;color:#fff!important;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;touch-action:none!important}
 #pg_gameModal[hidden]{display:none!important}
-#pg_game{position:absolute!important;inset:0!important;z-index:0!important}
+#pg_game{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:0!important;overflow:hidden!important;background:#8fc7ef!important}
 #pg_game canvas{display:block!important;width:100%!important;height:100%!important}
 #pg_cross{position:fixed!important;left:50%!important;top:50%!important;width:22px!important;height:22px!important;transform:translate(-50%,-50%)!important;z-index:4!important;opacity:.9!important;pointer-events:none!important}
 #pg_cross:before,#pg_cross:after{content:""!important;position:absolute!important;background:#fff!important;box-shadow:0 0 4px #000!important}
@@ -2932,7 +2932,12 @@ function closeNews() {
 #pg_aimZone{position:fixed!important;right:0!important;top:0!important;width:58vw!important;height:100%!important;z-index:2!important;pointer-events:auto!important}
 #pg_joystick,#pg_fire,#pg_inspect{z-index:8!important;touch-action:none!important}
 #pg_start:not(.hidden) ~ #pg_joystick,#pg_start:not(.hidden) ~ #pg_fire,#pg_start:not(.hidden) ~ #pg_inspect,#pg_start:not(.hidden) ~ #pg_aimZone{pointer-events:none!important}
-#pg_start,#pg_rotate{z-index:30!important}
+#pg_start{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:2147483647!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:24px!important;background:rgba(2,8,18,.96)!important;pointer-events:auto!important;touch-action:manipulation!important;overflow:auto!important}
+#pg_start .card{position:relative!important;z-index:2147483648!important;width:min(680px,94vw)!important;max-height:92dvh!important;overflow:auto!important;background:#10203a!important;border:2px solid #60a5fa!important;border-radius:22px!important;padding:28px!important;box-shadow:0 20px 80px rgba(0,0,0,.65)!important;pointer-events:auto!important}
+#pg_start .btn{position:relative!important;z-index:2147483649!important;display:block!important;width:100%!important;min-height:58px!important;margin:14px 0!important;padding:16px 20px!important;border:0!important;border-radius:16px!important;background:#2563eb!important;color:#fff!important;font-size:20px!important;font-weight:900!important;line-height:1.2!important;pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;opacity:1!important;visibility:visible!important}
+#pg_start .btn.secondary{background:#334155!important}
+#pg_start.hidden{display:none!important;pointer-events:none!important}
+#pg_rotate{z-index:2147483646!important}
 #pg_toast{position:fixed!important;left:50%!important;top:16%!important;transform:translateX(-50%)!important;z-index:10!important;background:rgba(15,23,42,.82)!important;border:1px solid rgba(255,255,255,.18)!important;padding:10px 16px!important;border-radius:999px!important;font-weight:800!important;opacity:0!important;transition:.2s!important;pointer-events:none!important;color:#fff!important}
 #pg_toast.show{opacity:1!important}
 #pg_start{position:absolute!important;inset:0!important;z-index:100000!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:24px!important;background:radial-gradient(circle at 50% 30%,rgba(30,64,175,.72),rgba(2,6,23,.94))!important;backdrop-filter:blur(10px)!important}
@@ -2969,6 +2974,7 @@ function closeNews() {
   <div class="card">
     <h1>轻量 M4 靶场</h1>
     <p>建议横屏游玩。摇杆轻推走路，拉满跑步；右侧滑动转向，点“检视”查看 M4，红色按钮开火。<br>电脑：WASD 移动，Shift 跑步，鼠标转向，F 检视，左键开火。靶子不会攻击，也不会被打坏。</p>
+    <div id="pg_error" style="display:none;margin:12px 0;padding:12px;border-radius:12px;background:#7f1d1d;color:#fff;font-size:14px;line-height:1.45;word-break:break-word;"></div>
     <button class="btn" id="pg_startBtn">开始游戏</button>
     <button class="btn secondary" id="pg_backBtn">返回主页</button>
   </div>
@@ -2976,6 +2982,7 @@ function closeNews() {
 <div id="pg_rotate"><div><div class="phone"></div><b>请横屏游玩</b><p>旋转手机后自动进入横屏</p></div></div>
 
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -3154,7 +3161,7 @@ function closeNews() {
     for(let i=0;i<18;i++){const a=i/18*Math.PI*2;makeMountain(Math.cos(a)*92,Math.sin(a)*92,1.1+Math.random()*1.8,i%2?0x6f8f78:0x78967c);}
     for(let i=0;i<14;i++)makeCloud((Math.random()-.5)*150,20+Math.random()*15,(Math.random()-.5)*150,.8+Math.random()*1.3);
     [[-4,-8],[4,-10],[-8,-18],[8,-20],[0,-28],[-13,-32],[13,-34],[-5,-42],[6,-45],[0,-55]].forEach(p=>makeTarget(p[0],p[1]));
-    makePlayer();updateCamera(1);animate();
+    makePlayer();updateCamera(1);animate();setTimeout(()=>{if(renderer){const w=game.clientWidth||innerWidth,h=game.clientHeight||innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}},0);
   }
 
   function updateCamera(dt){
@@ -3281,14 +3288,36 @@ function closeNews() {
   document.addEventListener('mousedown',e=>{if(running&&document.pointerLockElement===renderer.domElement){firing=true;shoot();}});
   document.addEventListener('mouseup',()=>firing=false);
 
-  function start(){
-    if(!scene)init();
-    startPanel.classList.add('hidden');
-    startPanel.style.display='none';
-    running=true;
-    clock.getDelta();
-    setTimeout(()=>window.dispatchEvent(new Event('resize')),80);
-  }
+  window.pgStartGame=function(){
+    try{
+      if(typeof THREE==='undefined') throw new Error('Three.js 未加载，请检查网络后刷新');
+      if(!scene)init();
+      if(!scene || !renderer) throw new Error('3D 场景初始化失败');
+      startPanel.classList.add('hidden');
+      startPanel.style.display='none';
+      startPanel.setAttribute('aria-hidden','true');
+      running=true;
+      clock.getDelta();
+      const resizeGame=()=>{
+        if(!camera||!renderer)return;
+        const w=game.clientWidth||innerWidth,h=game.clientHeight||innerHeight;
+        camera.aspect=w/h;camera.updateProjectionMatrix();
+        renderer.setSize(w,h,false);
+        renderer.domElement.style.width='100%';
+        renderer.domElement.style.height='100%';
+        renderer.render(scene,camera);
+      };
+      requestAnimationFrame(resizeGame);
+      setTimeout(resizeGame,50);
+      setTimeout(resizeGame,250);
+      setTimeout(resizeGame,800);
+    }catch(err){
+      console.error(err);
+      const box=document.getElementById('pg_error');
+      if(box){box.style.display='block';box.textContent='开始失败：'+(err&&err.message?err.message:String(err));}
+    }
+  };
+  function start(){window.pgStartGame();}
   function bindTap(el,fn){
     el.addEventListener('pointerdown',e=>{e.preventDefault();fn();},{passive:false});
     el.addEventListener('touchstart',e=>{e.preventDefault();fn();},{passive:false});
@@ -3307,6 +3336,18 @@ function closeNews() {
   const modal=document.getElementById('pg_gameModal');
   let loaded=false;
   window.closePirateGame=function(){modal.hidden=true;document.body.style.overflow='';};
+function pgForceBindStart(){
+  const st=document.getElementById('pg_start');
+  const b=document.getElementById('pg_startBtn');
+  const back=document.getElementById('pg_backBtn');
+  if(!st||!b) return;
+  st.style.display='flex'; st.classList.remove('hidden');
+  b.style.pointerEvents='auto'; b.style.visibility='visible'; b.style.opacity='1';
+  const go=e=>{e.preventDefault();e.stopPropagation();if(window.pgStartGame)window.pgStartGame();};
+  b.onpointerdown=go; b.ontouchstart=go; b.onclick=go;
+  if(back){const close=e=>{e.preventDefault();e.stopPropagation();window.closePirateGame();};back.onpointerdown=close;back.ontouchstart=close;back.onclick=close;}
+}
+window.pgForceBindStart=pgForceBindStart;
 
 document.querySelectorAll('#pg_joystick,#pg_fire,#pg_inspect').forEach(el=>{
   el.addEventListener('touchstart',e=>e.stopPropagation(),{capture:true,passive:false});
@@ -3319,6 +3360,8 @@ document.querySelectorAll('#pg_joystick,#pg_fire,#pg_inspect').forEach(el=>{
     document.body.style.overflow='hidden';
     const st=document.getElementById('pg_start');
     if(st){st.classList.remove('hidden');st.style.display='flex';}
+    setTimeout(()=>window.pgForceBindStart&&window.pgForceBindStart(),0);
+    setTimeout(()=>window.pgForceBindStart&&window.pgForceBindStart(),300);
     if(!loaded){
       loaded=true;
       // 重新执行内嵌脚本：插入 script 节点
