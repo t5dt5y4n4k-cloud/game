@@ -215,7 +215,7 @@ function toggleChatPanel(){
     <h2>更新公告</h2>
     <p id="updateTime">最后更新：2026-12-28 20:42</p>
     <ul id="updateLog">
-      <li>新增公告发布入口：在设置面板输入解锁码 092913 后可解锁发布按钮；支持全员公告或指定昵称公告，页面约每 1.5 秒拉取一次公告并弹窗提示。</li>
+      <li>公告发布入口仅对主人邮箱 yuyinyi472@icloud.com 登录账号显示；公告只在发布时，对当前在线且正在打开网页的玩家弹出，每条公告在同一设备只显示一次，离线玩家之后登录不会补弹。</li>
       <li>赞赏鼓励新增银行卡付款入口；页面仅收集持卡人、银行卡号、有效期、CVC 和金额，付款成功后通过 Server 酱发送微信通知。该银行卡付款流程为页面演示，不进行真实转账，也不保存银行卡信息。</li>
       <li>移除已删除的 M4 靶场入口、弹窗、控件、内嵌游戏源码和相关启动脚本，清理无用样式与公告残留。</li>
       <li>删除错题本、我的徽章、得分趋势和最近 10 局入口，只保留更新公告。</li>
@@ -2348,10 +2348,6 @@ setInterval(loadLikes, 15000);
   <div id="setList" style="display:grid;gap:8px">
     <p id="who" style="margin:0"></p>
     <p id="nameWarn" role="alert" style="margin:0;color:#b3261e"></p>
-    <label style="display:block;font-weight:700;margin-bottom:6px">公告解锁码
-      <input id="ownerCode" type="password" autocomplete="off" maxlength="6" placeholder="输入解锁码" style="width:100%;padding:10px;font-size:16px;color:#14282f!important;background:#eef3f4!important">
-    </label>
-    <button type="button" id="ownerUnlockBtn" class="secondary-btn">解锁公告权限</button>
     <button type="button" id="ownerNoticeBtn" class="secondary-btn" hidden>📢 发布公告</button>
     <button type="button" id="google">用 Google 登录</button>
     <a href="privacy.html" style="color:#0b6b75">隐私政策</a>
@@ -3148,11 +3144,10 @@ function closeNews() {
 <script>
 (() => {
   const NOTICE_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/owner_notices';
-  const OWNER_CODE = '092913';
+  const OWNER_EMAIL = 'yuyinyi472@icloud.com';
+  const OWNERS_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/owner_admins';
   const el = id => document.getElementById(id);
   const ownerBtn = el('ownerNoticeBtn');
-  const ownerUnlockBtn = el('ownerUnlockBtn');
-  const ownerCodeInput = el('ownerCode');
   const modal = el('ownerNoticeModal');
   const popup = el('noticePopup');
   if (!ownerBtn || !modal || !popup) return;
@@ -3165,26 +3160,69 @@ function closeNews() {
   const popupText = el('noticePopupText');
   const popupOk = el('noticePopupOk');
   const currentName = () => (localStorage.getItem('brainRiddleNick') || localStorage.getItem('brainRiddleName') || '').trim();
-  const isOwner = () => { try { return localStorage.getItem('brainRiddleOwnerUnlocked') === OWNER_CODE; } catch { return false; } };
-  const refreshOwner = () => {
-    const unlocked = isOwner();
-    ownerBtn.hidden = !unlocked;
-    if (ownerUnlockBtn) ownerUnlockBtn.textContent = unlocked ? '已解锁公告权限' : '解锁公告权限';
-  };
-  refreshOwner();
 
-  ownerUnlockBtn.addEventListener('click', () => {
-    if (ownerCodeInput.value.trim() === OWNER_CODE) {
-      try { localStorage.setItem('brainRiddleOwnerUnlocked', OWNER_CODE); } catch {}
-      refreshOwner();
-    } else {
-      alert('解锁码不正确。');
-    }
-  });
+  function getOwnerEmail() {
+    try {
+      const raw = localStorage.getItem('brainRiddleUser');
+      if (!raw) return '';
+      const data = JSON.parse(raw);
+      return (data?.email || data?.user?.email || '').toLowerCase();
+    } catch { return ''; }
+  }
 
-  ownerBtn.addEventListener('click', () => {
-    if (!isOwner()) { msg.textContent = '请先输入正确解锁码。'; return; }
-    msg.textContent = ''; textInput.value = ''; targetInput.value = '';
+  async function getSessionEmail() {
+    const localEmail = getOwnerEmail();
+    if (localEmail) return localEmail;
+    try {
+      if (window.supabase && window.supabase.auth) {
+        const { data } = await window.supabase.auth.getSession();
+        return (data?.session?.user?.email || '').toLowerCase();
+      }
+    } catch {}
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !key.includes('auth-token')) continue;
+        const data = JSON.parse(localStorage.getItem(key) || '{}');
+        const email = data?.user?.email || data?.currentUser?.email || '';
+        if (email) return email.toLowerCase();
+      }
+    } catch {}
+    return '';
+  }
+
+  async function isOwnerByDatabase(email) {
+    if (!email) return false;
+    try {
+      const r = await fetch(OWNERS_URL + '?select=email&email=eq.' + encodeURIComponent(email), {
+        headers: { apikey: SB_KEY },
+        cache: 'no-store'
+      });
+      if (!r.ok) return false;
+      const rows = await r.json();
+      return Array.isArray(rows) && rows.some(x => String(x.email || '').toLowerCase() === email);
+    } catch { return false; }
+  }
+
+  async function refreshOwner() {
+    const email = await getSessionEmail();
+    const localMatch = email === OWNER_EMAIL.toLowerCase();
+    const dbMatch = await isOwnerByDatabase(email);
+    const isOwner = localMatch || dbMatch;
+    ownerBtn.hidden = !isOwner;
+    ownerBtn.dataset.owner = isOwner ? '1' : '0';
+    ownerBtn.title = isOwner ? ('主人账号：' + email) : ('当前账号：' + (email || '未登录'));
+    const who = document.getElementById('who');
+    if (who && email) who.textContent = '已登录：' + email + (isOwner ? '（主人）' : '');
+    return isOwner;
+  }
+
+  ownerBtn.addEventListener('click', async () => {
+    const isOwner = await refreshOwner();
+    if (!isOwner) { alert('只有主人账号可以发布公告。'); return; }
+    msg.textContent = '';
+    textInput.value = '';
+    targetInput.value = '';
     modal.classList.remove('hidden');
   });
   cancel.addEventListener('click', () => modal.classList.add('hidden'));
@@ -3192,7 +3230,8 @@ function closeNews() {
   popupOk.addEventListener('click', () => popup.classList.add('hidden'));
 
   submit.addEventListener('click', async () => {
-    if (!isOwner()) { msg.textContent = '请先输入正确解锁码。'; return; }
+    const isOwner = await refreshOwner();
+    if (!isOwner) { msg.textContent = '只有主人账号可以发布公告。'; return; }
     const target = targetInput.value.trim().slice(0, 20);
     const text = textInput.value.trim();
     if (!text) { msg.textContent = '请填写公告内容。'; msg.style.color='#b42318'; textInput.focus(); return; }
@@ -3201,12 +3240,21 @@ function closeNews() {
     msg.style.color = '#667780';
     msg.textContent = '正在发布公告。';
     try {
+      const headers = { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
+      if (window.supabase && window.supabase.auth) {
+        const { data } = await window.supabase.auth.getSession();
+        if (data?.session?.access_token) headers.Authorization = 'Bearer ' + data.session.access_token;
+      }
       const r = await fetch(NOTICE_URL, {
         method: 'POST',
-        headers: {apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal'},
+        headers,
         body: JSON.stringify({target: target || '', text, created_at: new Date().toISOString()})
       });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (!r.ok) {
+        let detail = '';
+        try { detail = (await r.json()).message || ''; } catch {}
+        throw new Error('HTTP ' + r.status + (detail ? ' ' + detail : ''));
+      }
       msg.style.color = '#177245';
       msg.textContent = target ? '已发给指定用户：' + target : '已发布全员公告。';
       setTimeout(() => modal.classList.add('hidden'), 900);
@@ -3219,25 +3267,66 @@ function closeNews() {
     }
   });
 
-  let lastNoticeId = 0;
+  const shownKey = 'brainRiddleShownNotices';
+  const sessionKey = 'brainRiddleOnlineSession';
+  function getShownIds() {
+    try { return new Set(JSON.parse(localStorage.getItem(shownKey) || '[]')); }
+    catch { return new Set(); }
+  }
+  function markShown(id) {
+    const ids = getShownIds();
+    ids.add(String(id));
+    const arr = Array.from(ids).slice(-200);
+    try { localStorage.setItem(shownKey, JSON.stringify(arr)); } catch {}
+  }
+  function currentSession() {
+    let sid = sessionStorage.getItem(sessionKey);
+    if (!sid) {
+      sid = 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+      sessionStorage.setItem(sessionKey, sid);
+    }
+    return sid;
+  }
+  function isOnlineNow() {
+    return navigator.onLine !== false && !document.hidden;
+  }
+
   async function loadNotices() {
     try {
       const myName = currentName();
-      if (!myName) return;
+      if (!myName || !isOnlineNow()) return;
       const r = await fetch(NOTICE_URL + '?select=id,target,text,created_at&order=id.desc&limit=20', {headers: {apikey: SB_KEY}, cache: 'no-store'});
       if (!r.ok) return;
       const rows = await r.json();
-      const mine = rows.find(x => (!x.target || x.target.trim() === myName));
-      if (!mine) return;
-      if (mine.id > lastNoticeId) {
-        lastNoticeId = mine.id;
+      const shown = getShownIds();
+      const session = currentSession();
+      const now = Date.now();
+      for (const mine of rows) {
+        if (!mine || !mine.id || shown.has(String(mine.id))) continue;
+        if (mine.target && mine.target.trim() !== myName) continue;
+        const created = mine.created_at ? Date.parse(mine.created_at) : NaN;
+        // 只弹本次在线期间发布的新公告；刷新/重开页面后，旧公告不再补弹。
+        if (!Number.isFinite(created) || now - created > 10 * 60 * 1000) continue;
         popupText.textContent = mine.text;
         popup.classList.remove('hidden');
+        markShown(mine.id);
+        break;
       }
     } catch {}
   }
-  loadNotices();
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) loadNotices();
+  });
+  window.addEventListener('online', loadNotices);
+  refreshOwner();
+  window.addEventListener('storage', refreshOwner);
+  window.addEventListener('focus', refreshOwner);
+  setInterval(refreshOwner, 1000);
   setInterval(loadNotices, 1500);
+  if (window.supabase && window.supabase.auth) {
+    window.supabase.auth.onAuthStateChange(() => refreshOwner());
+  }
 })();
 </script>
 
