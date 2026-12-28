@@ -135,7 +135,7 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
     <textarea readonly>免责协议：本网站仅用于娱乐和互动。以下是会被收集的信息：
 1. 每次提交答案（对错都发）或点“承认”按钮时，你填的名字、结果和时间会经 FormSubmit 发送到网页主人的邮箱。点赞时，名字、时间和设备类型会保存到 Supabase，并通知作者。
 2. 答对后，你填的名字和用时会存到在线数据库（Supabase），并在排行榜上向所有访问者公开显示。
-点题目反馈按钮时，你的名字、题目和反馈内容也会经 FormSubmit 发给网页主人。全局“反馈问题”会收集你填写的问题描述、联系电话、至少一张截图、当前页面、设备信息和时间，并通过 Server 酱发送给网页主人。
+点题目反馈按钮时，你的名字、题目和反馈内容也会经 FormSubmit 发给网页主人。全局“反馈问题”会收集你填写的问题描述、联系电话、至少一张截图、当前页面、设备信息和时间，保存到 Supabase，并把文字内容和电话经 Server 酱通知网页主人。
 聊天室的昵称和消息会保存在 Supabase，所有访问者都能看到。
 用 Google 登录时，会读取你的账号信息用于识别身份；昵称由你自己填写（排行榜和聊天室可见）。详见 privacy.html。
 请不要填写真实姓名、电话、地址等敏感资料。点“同意并进入”表示同意；不同意则无法进入游戏。</textarea>
@@ -2852,44 +2852,17 @@ function closeNews() {
       const time = new Date().toLocaleString('zh-CN', { hour12: false });
       const compressed = [];
       for (const file of files) compressed.push(await compressImage(file));
-      const serverKey = 'SCT512654TwQzynqtkU6ouNBrFZT2U1jtv';
-      const screenshotLines = [];
-      for (let i = 0; i < compressed.length; i++) {
-        const dataUrl = await fileToDataUrl(compressed[i]);
-        if (dataUrl.length > 45000) {
-          screenshotLines.push('截图 ' + (i + 1) + '：图片过大，已省略；请在反馈中保留原图或改发文字说明。');
-        } else {
-          screenshotLines.push('截图 ' + (i + 1) + '：' + dataUrl);
-        }
-      }
-      const markdown = [
-        '## 🐞 网页 Bug 反馈',
-        '',
-        '- **名字：** ' + name,
-        '- **联系电话：** +34' + phone,
-        '- **时间：** ' + time,
-        '- **页面：** ' + page,
-        '- **设备：** ' + device,
-        '- **截图数量：** ' + compressed.length,
-        '',
-        '### 问题描述',
-        description,
-        '',
-        '### 截图',
-        ...screenshotLines
-      ].join('\n');
-      const response = await fetch('https://sctapi.ftqq.com/' + serverKey + '.send', {
+      const images = [];
+      for (const img of compressed.slice(0, 3)) images.push(await fileToDataUrl(img));
+      if (images.join('').length > 2000000) throw new Error('截图太大，请少传几张或先裁剪');
+      const response = await fetch('https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/feedback', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          title: '网页 Bug 反馈：' + description.slice(0, 30),
-          desp: markdown
-        })
+        headers: {apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal'},
+        body: JSON.stringify({name, phone, description, page: page.split('#')[0].slice(0, 200), device: device.slice(0, 300), images})
       });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || data.code !== 0) throw new Error(data.message || 'Server酱发送失败');
+      if (!response.ok) throw new Error('HTTP ' + response.status);
       status.style.color = '#177245';
-      status.textContent = '反馈已发送到 Server 酱，谢谢你！';
+      status.textContent = '反馈已提交，谢谢你！';
       text.value = '';
       phoneInput.value = '';
       files = [];
@@ -2898,7 +2871,7 @@ function closeNews() {
       setTimeout(closeModal, 900);
     } catch (err) {
       status.style.color = '#b42318';
-      status.textContent = '发送失败：' + (err.message || '请检查网络或 Server 酱密钥');
+      status.textContent = '发送失败：' + (err.message || '请检查网络');
     } finally {
       sendBtn.disabled = false;
       sendBtn.textContent = '提交反馈';
