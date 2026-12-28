@@ -2424,13 +2424,14 @@ setInterval(loadLikes, 15000);
   <p id="danmakuTip" style="margin:8px 0 0;font-size:13px;color:#b3261e"></p>
 </div>
 <div id="danmakuLayer" aria-hidden="true" style="position:fixed;inset:0;pointer-events:none;z-index:80;overflow:hidden"></div>
-<button type="button" id="setBtn" style="position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:90;width:auto;padding:12px 16px">⚙️ 设置</button>
+<button type="button" id="setBtn" aria-label="打开设置" style="position:fixed!important;left:14px!important;bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;z-index:999999!important;display:inline-flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;width:auto!important;padding:12px 16px!important;background:#ffffff!important;color:#14282f!important;border:1px solid rgba(0,0,0,.12)!important;border-radius:16px!important;box-shadow:0 8px 24px rgba(0,0,0,.25)!important">⚙️ 设置</button>
 <div id="set" hidden style="position:fixed;left:10px;right:10px;bottom:calc(70px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;z-index:91;padding:16px;border-radius:18px;background:#fff;color:#14282f;box-shadow:0 8px 32px rgba(0,0,0,.35)">
   <b>设置</b>
   <p>我的名字：<input id="setName" maxlength="12" style="width:100%;padding:10px;font-size:16px;color:#14282f!important;background:#eef3f4!important"></p>
   <div id="setList" style="display:grid;gap:8px">
     <p id="who" style="margin:0"></p>
     <p id="nameWarn" role="alert" style="margin:0;color:#b3261e"></p>
+    <p id="ownerDebug" style="margin:0;font-size:13px;color:#667780;word-break:break-all"></p>
     <button type="button" id="ownerNoticeBtn" class="secondary-btn" hidden>📢 发布公告</button>
     <button type="button" id="google">用 Google 登录</button>
     <a href="privacy.html" style="color:#0b6b75">隐私政策</a>
@@ -2439,7 +2440,8 @@ setInterval(loadLikes, 15000);
     <button type="button" onclick="document.getElementById('sound').click()">开关音效</button>
     <button type="button" id="setClear">清除本机记录</button>
   </div>
-  <style>#set[hidden]{display:none}#set button{color:#14282f!important;background:#eef3f4!important}</style>
+  <style>#set[hidden]{display:none}
+#setBtn{display:inline-flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;z-index:999999!important}#set button{color:#14282f!important;background:#eef3f4!important}</style>
 </div>
 <script>
 (() => {
@@ -3227,7 +3229,7 @@ function closeNews() {
 <script>
 (() => {
   const NOTICE_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/owner_notices';
-  const OWNER_EMAIL = 'yuyinyi472@icloud.com';
+  const OWNER_EMAIL = 'yuxinyi472@icloud.com';
   const OWNERS_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/owner_admins';
   
   const el = id => document.getElementById(id);
@@ -3338,25 +3340,30 @@ function closeNews() {
   async function refreshOwner() {
     const identity = await getCurrentIdentity();
     const email = identity.email;
+    const hasLogin = !!(email || identity.userId || identity.token);
     const localMatch = email === OWNER_EMAIL.toLowerCase();
     let dbMatch = await isOwnerByDatabase(email, identity.userId);
-    // 第一次使用新账号时，只要当前账号有登录令牌，就把它登记为主人。
-    if (!dbMatch && identity.token) {
+    if (!dbMatch && identity.token && localMatch) {
       const registered = await registerCurrentOwner(identity);
       if (registered) dbMatch = await isOwnerByDatabase(email, identity.userId);
     }
     const isOwner = localMatch || dbMatch;
-    ownerBtn.hidden = !isOwner;
+    // 先让已登录账号能看到入口；真正发布时仍要求登录令牌。
+    ownerBtn.hidden = !hasLogin;
     ownerBtn.dataset.owner = isOwner ? '1' : '0';
-    ownerBtn.title = isOwner ? ('主人账号：' + (email || identity.userId || '已登录')) : ('当前账号：' + (email || '未登录'));
+    ownerBtn.title = isOwner ? ('主人账号：' + (email || identity.userId || '已登录')) : ('已登录：' + (email || identity.userId || '未知账号'));
     const who = document.getElementById('who');
-    if (who && (email || identity.userId)) who.textContent = '已登录：' + (email || identity.userId) + (isOwner ? '（主人）' : '');
+    if (who && (email || identity.userId)) who.textContent = '已登录：' + (email || identity.userId) + (isOwner ? '（主人）' : '（可发布）');
+    const debug = document.getElementById('ownerDebug');
+    if (debug) {
+      debug.textContent = '识别：' + (email || identity.userId || '未登录') + '；数据库主人：' + (dbMatch ? '是' : '否') + '；邮箱匹配：' + (localMatch ? '是' : '否') + (localMatch && !dbMatch ? '（数据库写入可能被 RLS 拦截）' : '');
+    }
     return isOwner;
   }
 
   ownerBtn.addEventListener('click', async () => {
     const isOwner = await refreshOwner();
-    if (!isOwner) { alert('只有主人账号可以发布公告。'); return; }
+    if (!isOwner) { alert('当前账号还没有被加入主人名单。请把设置里的识别信息发给我。'); return; }
     msg.textContent = '';
     textInput.value = '';
     targetInput.value = '';
@@ -3467,5 +3474,24 @@ function closeNews() {
 })();
 </script>
 
+<script>
+(function(){
+  function forceSet(){
+    var b=document.getElementById('setBtn');
+    if(!b) return;
+    b.hidden=false;
+    b.style.setProperty('display','inline-flex','important');
+    b.style.setProperty('visibility','visible','important');
+    b.style.setProperty('opacity','1','important');
+    b.style.setProperty('pointer-events','auto','important');
+    b.style.setProperty('z-index','999999','important');
+  }
+  forceSet();
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',forceSet);
+  else forceSet();
+  setTimeout(forceSet,300); setTimeout(forceSet,1000); setTimeout(forceSet,3000);
+  new MutationObserver(forceSet).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','style','class']});
+})();
+</script>
 </body>
 </html>
