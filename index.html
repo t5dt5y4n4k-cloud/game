@@ -2291,10 +2291,10 @@ setInterval(loadLikes, 15000);
 
   // 常见中文、拼音、英文、西语及谐音/拆字变体；只做前端基础拦截。
   const patterns = [
-    /傻\s*[bB逼]|煞\s*[bB笔]|沙\s*[bB比]|s\s*[bB]|sha\s*[bB]i/i,
-    /操\s*你|草\s*泥\s*马|c\s*[aA]\s*o\s*[nN]?\s*[iI]?|cao\s*ni\s*ma|c\s*n\s*m|c\s*n\s*m\s*d|c\s*n\s*m\s*d/i,
-    /尼\s*玛|n\s*i\s*m\s*a/i,
-    /他\s*妈|你\s*妈|你\s*m|尼\s*妈|n\s*i\s*m\s*a|ni\s*ma|n\s*m|n\s*i\s*m/i,
+    /傻\s*[bB逼]|煞\s*[bB笔]|沙\s*[比]|(?<![a-z])(?:sb|shabi)(?![a-z])/i,
+    /操\s*你|草\s*泥\s*马|(?<![a-z])(?:caonima|cnm|cnmd)(?![a-z])/i,
+    /尼\s*玛|(?<![a-z])nima(?![a-z])/i,
+    /他\s*妈|你\s*妈|尼\s*妈|(?<![a-z])nmsl(?![a-z])/i,
     /滚\s*蛋|去\s*死|g\s*u\s*n\s*d\s*a\s*n|q\s*u\s*s\s*i/i,
     /贱\s*人|j\s*i\s*a\s*n\s*r\s*e\s*n/i,
     /妓|婊|鸡\s*巴|阴\s*茎|阴\s*道|做\s*爱|色\s*情|裸\s*聊|约\s*炮|赌\s*博|毒\s*品/i,
@@ -2308,7 +2308,7 @@ setInterval(loadLikes, 15000);
       .normalize('NFKC')
       .toLowerCase()
       .replace(/[^\p{L}\p{N}]/gu, '')
-      .replace(/[0-9]/g, ch => ({'0':'o','1':'i','2':'z','3':'e','4':'a','5':'s','6':'g','7':'t','8':'b','9':'g'}[ch] || ch));
+      .replace(/(?<=[a-z])[0-9]|[0-9](?=[a-z])/g, ch => ({'0':'o','1':'i','2':'z','3':'e','4':'a','5':'s','6':'g','7':'t','8':'b','9':'g'}[ch] || ch));
   }
 
   function hasBadText(value) {
@@ -2427,12 +2427,10 @@ setInterval(loadLikes, 15000);
   const originalFetch = window.fetch;
   window.fetch = function(input, init) {
     try {
-      if (init && typeof init.body === 'string' && hasBadText(init.body)) {
-        return Promise.reject(new Error('检测到不文明或违规内容，已阻止发送。'));
-      }
-      if (init && init.body && typeof init.body === 'object') {
-        const bad = Object.values(init.body).some(v => typeof v === 'string' && hasBadText(v));
-        if (bad) return Promise.reject(new Error('检测到不文明或违规内容，已阻止发送。'));
+      if (init && typeof init.body === 'string') {
+        const data = JSON.parse(init.body);
+        if (['name', 'text', 'description', 'message', '_subject'].some(k => typeof data[k] === 'string' && hasBadText(data[k])))
+          return Promise.reject(new Error('检测到不文明或违规内容，已阻止发送。'));
       }
     } catch {}
     return originalFetch.apply(this, arguments);
