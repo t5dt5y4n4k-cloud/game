@@ -213,9 +213,9 @@ function toggleChatPanel(){
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-29</p><ul><li>下架高风险的“银行卡付款”功能：此前的输入框会收集真实姓名、卡号、有效期、CVC，这类信息一旦泄露可能导致盗刷，现已彻底移除，只保留原来的微信收款码赞赏方式。</li><li>反馈功能的截图和Server酱通知密钥，从网页代码里移到了Supabase后台处理，网页源码里不再包含任何密钥。</li><li>修复公告系统的权限漏洞：此前数据库里存在一条“允许任何人匿名发布公告”的规则，已删除；“允许发布公告”的规则也补上了邮箱校验，现在只有作者本人登录后才能真正发布公告。</li></ul>
+    <p id="updateTime">最后更新：2026-12-29</p><ul><li>公告管理功能新增账号解锁机制：首次使用需要验证管理密钥，解锁状态会与当前账号绑定，之后无需重复验证。</li><li>下架高风险的“银行卡付款”功能：此前的输入框会收集真实姓名、卡号、有效期、CVC，这类信息一旦泄露可能导致盗刷，现已彻底移除，只保留原来的微信收款码赞赏方式。</li><li>反馈功能的截图和Server酱通知密钥，从网页代码里移到了Supabase后台处理，网页源码里不再包含任何密钥。</li><li>修复公告系统的权限漏洞：此前数据库里存在一条“允许任何人匿名发布公告”的规则，已删除；“允许发布公告”的规则也补上了邮箱校验，现在只有作者本人登录后才能真正发布公告。</li></ul>
     <ul id="updateLog">
-      <li>公告发布入口仅对主人邮箱 yuyinyi472@icloud.com 登录账号显示；公告只在发布时，对当前在线且正在打开网页的玩家弹出，每条公告在同一设备只显示一次，离线玩家之后登录不会补弹。</li>
+      <li>公告发布入口仅对主人账号显示；首次进入需要完成管理密钥验证，解锁状态会永久保存在当前账号中。公告只在发布时，对当前在线且正在打开网页的玩家弹出，每条公告在同一设备只显示一次，离线玩家之后登录不会补弹。</li>
       <li>赞赏鼓励新增银行卡付款入口；页面仅收集持卡人、银行卡号、有效期、CVC 和金额，付款成功后通过 Server 酱发送微信通知。该银行卡付款流程为页面演示，不进行真实转账，也不保存银行卡信息。</li>
       <li>移除已删除的 M4 靶场入口、弹窗、控件、内嵌游戏源码和相关启动脚本，清理无用样式与公告残留。</li>
       <li>删除错题本、我的徽章、得分趋势和最近 10 局入口，只保留更新公告。</li>
@@ -283,7 +283,15 @@ function toggleChatPanel(){
   const gate = document.getElementById('loginGate');
   try { if (JSON.parse(localStorage.getItem('brainRiddleUser'))) gate.style.display = 'none'; } catch {}
   document.getElementById('gateLogin').onclick = () => {
-    location.href = 'https://vafemjzgljfdhnwylbrz.supabase.co/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname);
+    const verifier = 'v_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const challenge = btoa(verifier).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    try { sessionStorage.setItem('brainRiddlePkceVerifier', verifier); } catch {}
+    const redirect = location.origin + location.pathname;
+    const url = 'https://vafemjzgljfdhnwylbrz.supabase.co/auth/v1/authorize?provider=google&redirect_to=' +
+      encodeURIComponent(redirect) +
+      '&code_challenge=' + encodeURIComponent(challenge) +
+      '&code_challenge_method=S256';
+    location.href = url;
   };
 
   const AUTH_BASE = 'https://vafemjzgljfdhnwylbrz.supabase.co/auth/v1';
@@ -333,7 +341,7 @@ function toggleChatPanel(){
         emailMsg.textContent = '这个邮箱已经注册，正在尝试登录…';
         try {
           const login = await emailAuth('/token?grant_type=password', {email, password});
-          saveSession(login);
+          await saveSession(login);
         } catch (loginErr) {
           emailMsg.textContent = '邮箱已注册，但登录失败：' + loginErr.message;
         }
@@ -354,7 +362,7 @@ function toggleChatPanel(){
     emailLoginBtn.disabled = true;
     try {
       const data = await emailAuth('/token?grant_type=password', {email, password});
-      saveSession(data);
+      await saveSession(data);
     } catch (e) {
       emailMsg.textContent = e.message;
       emailLoginBtn.disabled = false;
@@ -378,12 +386,23 @@ function toggleChatPanel(){
   function isSpanishPhone(phone) {
     return /^\+34[67]\d{8}$/.test(phone);
   }
-  function saveSession(data) {
+  async function saveSession(data) {
+    let user = data.user || null;
+    const accessToken = data.access_token || '';
+    if (accessToken && (!user || !user.id)) {
+      try {
+        const r = await fetch(AUTH_BASE + '/user', {
+          headers: { apikey: AUTH_KEY, Authorization: 'Bearer ' + accessToken }
+        });
+        if (r.ok) user = await r.json();
+      } catch {}
+    }
     const session = {
-      email: data.user?.email || data.email || '',
-      phone: data.user?.phone || data.phone || '',
-      access_token: data.access_token || '',
-      refresh_token: data.refresh_token || ''
+      email: user?.email || data.email || '',
+      phone: user?.phone || data.phone || '',
+      access_token: accessToken,
+      refresh_token: data.refresh_token || '',
+      user: user
     };
     localStorage.setItem('brainRiddleUser', JSON.stringify(session));
     localStorage.removeItem('brainRiddleName');
@@ -562,6 +581,23 @@ function toggleChatPanel(){
 </div>
 <p style="text-align:center;margin:16px 0 0;font-size:14px">作者：忻弈<br>AI 协作：Claude、豆包<br>v3.1 正式版</p>
 </main>
+
+<div id="ownerUnlockModal" class="agreement-modal hidden" style="z-index:100000">
+  <div class="agreement-card" style="color:#14282f">
+    <h2>解锁公告功能</h2>
+    <p>请输入管理密钥。解锁成功后，当前账号会永久保留解锁状态。</p>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <label>管理密钥
+        <input id="ownerUnlockKey" type="password" autocomplete="off" placeholder="请输入密钥" style="width:100%;padding:12px;border:1px solid #a9bcc2;border-radius:10px;font:15px/1.5 system-ui">
+      </label>
+      <p id="ownerUnlockMsg" role="alert" style="margin:0;min-height:20px;font-size:14px"></p>
+      <div class="agreement-actions">
+        <button type="button" id="ownerUnlockCancel" style="background:#334155!important;color:#fff">取消</button>
+        <button type="button" id="ownerUnlockSubmit" style="background:#0b6b75!important;color:#fff">解锁</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div id="ownerNoticeModal" class="agreement-modal hidden" style="z-index:99999">
   <div class="agreement-card" style="color:#14282f">
@@ -2447,19 +2483,59 @@ setInterval(loadLikes, 15000);
   };
   el('google').onclick = () => {
     if (read()) { try { localStorage.removeItem('brainRiddleUser'); } catch {} location.reload(); return; }
-    location.href = BASE + '/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname);
+    const verifier = 'v_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const challenge = btoa(verifier).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    try { sessionStorage.setItem('brainRiddlePkceVerifier', verifier); } catch {}
+    const redirect = location.origin + location.pathname;
+    location.href = BASE + '/authorize?provider=google&redirect_to=' + encodeURIComponent(redirect) +
+      '&code_challenge=' + encodeURIComponent(challenge) + '&code_challenge_method=S256';
   };
   paint();
   const hash = new URLSearchParams(location.hash.slice(1));
-  const token = hash.get('access_token');
-  if (!token && !hash.get('error')) return;
+  const search = new URLSearchParams(location.search);
+  const token = hash.get('access_token') || search.get('access_token');
+  const refreshToken = hash.get('refresh_token') || search.get('refresh_token');
+  const authCode = hash.get('code') || search.get('code');
+  const error = hash.get('error') || search.get('error');
+  if (!token && !authCode && !error) return;
   history.replaceState(null, '', location.pathname + location.search);
   try {
-    if (!token) throw new Error(hash.get('error_description') || hash.get('error'));
-    const r = await fetch(BASE + '/user', {headers: {apikey: SB_KEY, Authorization: 'Bearer ' + token}});
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const u = await r.json();
-    localStorage.setItem('brainRiddleUser', JSON.stringify({email: u.email}));
+    if (error) throw new Error(hash.get('error_description') || search.get('error_description') || error);
+    let sessionToken = token;
+    let sessionRefresh = refreshToken;
+    let userInfo = null;
+    if (authCode) {
+      const verifier = sessionStorage.getItem('brainRiddlePkceVerifier') || '';
+      if (!verifier) throw new Error('登录会话已过期，请重新点击 Google 登录。');
+      const r = await fetch(BASE + '/token?grant_type=authorization_code', {
+        method: 'POST',
+        headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: authCode,
+          redirect_uri: location.origin + location.pathname,
+          code_verifier: verifier
+        })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error_description || data.msg || data.message || ('HTTP ' + r.status));
+      sessionToken = data.access_token;
+      sessionRefresh = data.refresh_token;
+      userInfo = data.user || null;
+    }
+    if (!sessionToken) throw new Error('登录没有返回访问令牌。');
+    if (!userInfo) {
+      const r = await fetch(BASE + '/user', {headers: {apikey: SB_KEY, Authorization: 'Bearer ' + sessionToken}});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      userInfo = await r.json();
+    }
+    localStorage.setItem('brainRiddleUser', JSON.stringify({
+      email: userInfo.email || '',
+      phone: userInfo.phone || '',
+      access_token: sessionToken,
+      refresh_token: sessionRefresh || '',
+      user: userInfo
+    }));
+    try { sessionStorage.removeItem('brainRiddlePkceVerifier'); } catch {}
     localStorage.removeItem('brainRiddleName');
     localStorage.removeItem('brainRiddleNick');
     localStorage.setItem('brainRiddleAskName', '1');
@@ -3085,12 +3161,19 @@ function closeNews() {
   const NOTICE_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/owner_notices';
   const OWNER_EMAIL = 'yuxinyi472@icloud.com';
   const OWNERS_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/owner_admins';
+  const UNLOCK_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/owner_unlocks';
+  const UNLOCK_KEY = 'XINYU-OWNER-UNLOCK-2026';
   
   const el = id => document.getElementById(id);
   const ownerBtn = el('ownerNoticeBtn');
   const modal = el('ownerNoticeModal');
+  const unlockModal = el('ownerUnlockModal');
+  const unlockInput = el('ownerUnlockKey');
+  const unlockMsg = el('ownerUnlockMsg');
+  const unlockSubmit = el('ownerUnlockSubmit');
+  const unlockCancel = el('ownerUnlockCancel');
   const popup = el('noticePopup');
-  if (!ownerBtn || !modal || !popup) return;
+  if (!ownerBtn || !modal || !unlockModal || !popup) return;
 
   const targetInput = el('ownerNoticeTarget');
   const textInput = el('ownerNoticeText');
@@ -3112,46 +3195,113 @@ function closeNews() {
 
   function getAccessToken() {
     const u = getStoredUser();
-    return u?.access_token || u?.refresh_token || '';
+    return u?.access_token || '';
+  }
+
+  async function refreshStoredToken() {
+    const u = getStoredUser();
+    const refreshToken = u?.refresh_token || '';
+    if (!refreshToken) return null;
+    try {
+      const r = await fetch('https://vafemjzgljfdhnwylbrz.supabase.co/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        headers: {
+          apikey: SB_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ refresh_token: refreshToken })
+      });
+      if (!r.ok) return null;
+      const data = await r.json();
+      const updated = {
+        ...u,
+        email: data.user?.email || u.email || '',
+        phone: data.user?.phone || u.phone || '',
+        access_token: data.access_token || u.access_token || '',
+        refresh_token: data.refresh_token || refreshToken,
+        user: data.user || u.user || null
+      };
+      localStorage.setItem('brainRiddleUser', JSON.stringify(updated));
+      return {
+        access_token: updated.access_token,
+        refresh_token: updated.refresh_token,
+        user: updated.user
+      };
+    } catch { return null; }
+  }
+
+  async function getSupabaseSession() {
+    try {
+      if (window.supabase && window.supabase.auth) {
+        const { data, error } = await window.supabase.auth.getSession();
+        if (!error && data?.session?.access_token) return data.session;
+      }
+    } catch {}
+    let stored = getStoredUser();
+    if (!stored?.access_token && stored?.refresh_token) {
+      const refreshed = await refreshStoredToken();
+      if (refreshed?.access_token) {
+        stored = getStoredUser();
+        return {
+          access_token: refreshed.access_token,
+          refresh_token: refreshed.refresh_token,
+          user: refreshed.user || { email: stored.email }
+        };
+      }
+    }
+    if (stored?.access_token) {
+      return {
+        access_token: stored.access_token,
+        refresh_token: stored.refresh_token || '',
+        user: stored.user || { email: stored.email, phone: stored.phone }
+      };
+    }
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !key.includes('auth-token')) continue;
+        const raw = localStorage.getItem(key);
+        const data = JSON.parse(raw || '{}');
+        const session = data?.session || data?.currentSession || data;
+        if (session?.access_token) return session;
+      }
+    } catch {}
+    return null;
   }
 
   async function getSessionEmail() {
     const localEmail = getOwnerEmail();
     if (localEmail) return localEmail;
-    try {
-      if (window.supabase && window.supabase.auth) {
-        const { data } = await window.supabase.auth.getSession();
-        return (data?.session?.user?.email || '').toLowerCase();
-      }
-    } catch {}
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (!key || !key.includes('auth-token')) continue;
-        const data = JSON.parse(localStorage.getItem(key) || '{}');
-        const email = data?.user?.email || data?.currentUser?.email || '';
-        if (email) return email.toLowerCase();
-      }
-    } catch {}
-    return '';
+    const session = await getSupabaseSession();
+    return (session?.user?.email || '').toLowerCase();
   }
 
   async function getCurrentIdentity() {
-    const email = await getSessionEmail();
-    const token = getAccessToken();
-    if (email) return { email, token };
-    if (token) {
+    const session = await getSupabaseSession();
+    const email = (session?.user?.email || getOwnerEmail() || '').toLowerCase();
+    const token = session?.access_token || getAccessToken();
+    let userId = session?.user?.id || '';
+    if (token && !userId) {
       try {
         const r = await fetch('https://vafemjzgljfdhnwylbrz.supabase.co/auth/v1/user', {
           headers: { apikey: SB_KEY, Authorization: 'Bearer ' + token }
         });
         if (r.ok) {
           const u = await r.json();
-          return { email: (u.email || '').toLowerCase(), token, userId: u.id || '' };
+          userId = u.id || '';
+          const updated = getStoredUser();
+          localStorage.setItem('brainRiddleUser', JSON.stringify({
+            ...updated,
+            email: u.email || email,
+            access_token: token,
+            user: u
+          }));
+          return { email: (u.email || email || '').toLowerCase(), token, userId };
         }
       } catch {}
     }
-    return { email: '', token, userId: '' };
+    if (email || token || userId) return { email, token, userId };
+    return { email: '', token: '', userId: '' };
   }
 
   async function isOwnerByDatabase(email, userId) {
@@ -3191,6 +3341,47 @@ function closeNews() {
     } catch { return false; }
   }
 
+  async function isUnlockedInDatabase(identity) {
+    if (!identity?.userId && !identity?.email) return false;
+    try {
+      const qs = new URLSearchParams({ select: 'user_id,email' });
+      if (identity.userId) qs.set('user_id', 'eq.' + identity.userId);
+      else qs.set('email', 'eq.' + identity.email);
+      const r = await fetch(UNLOCK_URL + '?' + qs.toString(), {
+        headers: {
+          apikey: SB_KEY,
+          Authorization: identity.token ? 'Bearer ' + identity.token : ''
+        },
+        cache: 'no-store'
+      });
+      if (!r.ok) return false;
+      const rows = await r.json();
+      return Array.isArray(rows) && rows.length > 0;
+    } catch { return false; }
+  }
+
+  async function saveUnlockToDatabase(identity) {
+    if (!identity?.token || !identity?.userId) return false;
+    const payload = {
+      user_id: identity.userId,
+      email: identity.email || '',
+      unlocked_at: new Date().toISOString()
+    };
+    try {
+      const r = await fetch(UNLOCK_URL, {
+        method: 'POST',
+        headers: {
+          apikey: SB_KEY,
+          Authorization: 'Bearer ' + identity.token,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=ignore-duplicates,return=minimal'
+        },
+        body: JSON.stringify(payload)
+      });
+      return r.ok || r.status === 409;
+    } catch { return false; }
+  }
+
   async function refreshOwner() {
     const identity = await getCurrentIdentity();
     const email = identity.email;
@@ -3201,35 +3392,143 @@ function closeNews() {
       const registered = await registerCurrentOwner(identity);
       if (registered) dbMatch = await isOwnerByDatabase(email, identity.userId);
     }
-    const isOwner = localMatch || dbMatch;
-    // 先让已登录账号能看到入口；真正发布时仍要求登录令牌。
-    ownerBtn.hidden = !hasLogin;
+    const ownerAllowed = localMatch || dbMatch;
+    let unlocked = await isUnlockedInDatabase(identity);
+    if (!unlocked && ownerAllowed && identity.token && identity.userId) {
+      const saved = await saveUnlockToDatabase(identity);
+      if (saved) unlocked = await isUnlockedInDatabase(identity);
+    }
+    const isOwner = ownerAllowed && unlocked;
+    // 入口只对已登录且属于主人名单的账号显示；是否解锁由数据库永久记录。
+    ownerBtn.hidden = !hasLogin || !ownerAllowed;
     ownerBtn.dataset.owner = isOwner ? '1' : '0';
-    ownerBtn.title = isOwner ? ('主人账号：' + (email || identity.userId || '已登录')) : ('已登录：' + (email || identity.userId || '未知账号'));
+    ownerBtn.dataset.unlocked = unlocked ? '1' : '0';
+    ownerBtn.title = isOwner ? ('已解锁：' + (email || identity.userId || '已登录')) : ('需要解锁：' + (email || identity.userId || '已登录'));
     const who = document.getElementById('who');
-    if (who && (email || identity.userId)) who.textContent = '已登录：' + (email || identity.userId) + (isOwner ? '（主人）' : '（可发布）');
+    if (who && (email || identity.userId)) who.textContent = '已登录：' + (email || identity.userId) + (ownerAllowed ? '（主人）' : '') + (unlocked ? '（已解锁）' : '（未解锁）');
     const debug = document.getElementById('ownerDebug');
     if (debug) {
-      debug.textContent = '识别：' + (email || identity.userId || '未登录') + '；数据库主人：' + (dbMatch ? '是' : '否') + '；邮箱匹配：' + (localMatch ? '是' : '否') + (localMatch && !dbMatch ? '（数据库写入可能被 RLS 拦截）' : '');
+      debug.textContent = '识别：' + (email || identity.userId || '未登录') + '；主人名单：' + (dbMatch || localMatch ? '是' : '否') + '；永久解锁：' + (unlocked ? '是' : '否');
     }
     return isOwner;
   }
 
-  ownerBtn.addEventListener('click', async () => {
-    const isOwner = await refreshOwner();
-    if (!isOwner) { alert('当前账号还没有被加入主人名单。请把设置里的识别信息发给我。'); return; }
+  async function openOwnerEntry() {
+    const identity = await getCurrentIdentity();
+    const ownerAllowed = identity.email === OWNER_EMAIL.toLowerCase() || await isOwnerByDatabase(identity.email, identity.userId);
+    if (!ownerAllowed) { alert('当前账号没有公告管理权限。'); return; }
+    let unlocked = await isUnlockedInDatabase(identity);
+    if (!unlocked && identity.token && identity.userId) {
+      const saved = await saveUnlockToDatabase(identity);
+      if (saved) unlocked = await isUnlockedInDatabase(identity);
+    }
+    if (!unlocked) {
+      unlockMsg.textContent = '';
+      unlockInput.value = '';
+      unlockModal.classList.remove('hidden');
+      setTimeout(() => unlockInput.focus(), 50);
+      return;
+    }
     msg.textContent = '';
     textInput.value = '';
     targetInput.value = '';
     modal.classList.remove('hidden');
-  });
+  }
+
+  async function submitUnlock() {
+    const key = unlockInput.value.trim();
+    if (!key) {
+      unlockMsg.style.color = '#b42318';
+      unlockMsg.textContent = '请输入密钥。';
+      return;
+    }
+    if (key !== UNLOCK_KEY) {
+      unlockMsg.style.color = '#b42318';
+      unlockMsg.textContent = '密钥不正确。';
+      return;
+    }
+    let identity = await getCurrentIdentity();
+    if (!identity.token) {
+      const refreshed = await refreshStoredToken();
+      if (refreshed?.access_token) identity = await getCurrentIdentity();
+    }
+    if (!identity.token && window.supabase?.auth?.refreshSession) {
+      try {
+        const { data } = await window.supabase.auth.refreshSession();
+        if (data?.session) identity = await getCurrentIdentity();
+      } catch {}
+    }
+    if (!identity.token) {
+      try { localStorage.removeItem('brainRiddleUser'); } catch {}
+      unlockMsg.style.color = '#b42318';
+      unlockMsg.textContent = '旧登录状态缺少令牌，已清除。请关闭这个弹窗，重新用 Google 登录，再点解锁。';
+      return;
+    }
+    unlockSubmit.disabled = true;
+    unlockSubmit.textContent = '解锁中…';
+    unlockMsg.style.color = '#667780';
+    unlockMsg.textContent = '正在保存解锁状态。';
+    try {
+      const saved = await saveUnlockToDatabase(identity);
+      if (!saved) {
+        let detail = '数据库保存失败，请检查 owner_unlocks 表权限。';
+        try {
+          const r = await fetch(UNLOCK_URL, {
+            method: 'POST',
+            headers: {
+              apikey: SB_KEY,
+              Authorization: 'Bearer ' + identity.token,
+              'Content-Type': 'application/json',
+              Prefer: 'resolution=ignore-duplicates,return=minimal'
+            },
+            body: JSON.stringify({
+              user_id: identity.userId,
+              email: identity.email || '',
+              unlocked_at: new Date().toISOString()
+            })
+          });
+          const text = await r.text();
+          detail = '数据库保存失败（' + r.status + '）：' + (text || '请检查 owner_unlocks 表和 RLS 权限。');
+        } catch (err) {
+          detail = '数据库保存失败：' + err.message;
+        }
+        throw new Error(detail);
+      }
+      unlockMsg.style.color = '#177245';
+      unlockMsg.textContent = '解锁成功，当前账号已永久解锁。';
+      setTimeout(async () => {
+        unlockModal.classList.add('hidden');
+        await refreshOwner();
+        msg.textContent = '';
+        textInput.value = '';
+        targetInput.value = '';
+        modal.classList.remove('hidden');
+      }, 650);
+    } catch (e) {
+      unlockMsg.style.color = '#b42318';
+      unlockMsg.textContent = '解锁失败：' + e.message;
+    } finally {
+      unlockSubmit.disabled = false;
+      unlockSubmit.textContent = '解锁';
+    }
+  }
+
+  ownerBtn.addEventListener('click', openOwnerEntry);
+  unlockSubmit.addEventListener('click', submitUnlock);
+  unlockInput.addEventListener('keydown', e => { if (e.key === 'Enter') submitUnlock(); });
+  unlockCancel.addEventListener('click', () => unlockModal.classList.add('hidden'));
+  unlockModal.addEventListener('click', e => { if (e.target === unlockModal) unlockModal.classList.add('hidden'); });
   cancel.addEventListener('click', () => modal.classList.add('hidden'));
   modal.addEventListener('click', e => { if (e.target === modal) modal.classList.add('hidden'); });
   popupOk.addEventListener('click', () => popup.classList.add('hidden'));
 
   submit.addEventListener('click', async () => {
     const isOwner = await refreshOwner();
-    if (!isOwner) { msg.textContent = '只有主人账号可以发布公告。'; return; }
+    if (!isOwner) {
+      msg.textContent = '公告功能尚未解锁，请先输入管理密钥。';
+      await openOwnerEntry();
+      return;
+    }
     const target = targetInput.value.trim().slice(0, 20);
     const text = textInput.value.trim();
     if (!text) { msg.textContent = '请填写公告内容。'; msg.style.color='#b42318'; textInput.focus(); return; }
