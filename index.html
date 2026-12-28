@@ -150,9 +150,9 @@ button[type=submit]{background:rgba(11,107,117,.82)!important;color:#fff!importa
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-28 02:48</p>
+    <p id="updateTime">最后更新：2026-12-28 02:58</p>
     <ul id="updateLog">
-      <li>修复横屏后转向层遮挡按钮导致点不动的问题，摇杆、开火和检视优先响应；游戏界面独立隔离；摇杆支持八方向斜向移动，人物会朝移动方向转身，并升级 M4、角色装备、掩体、建筑、光影和战场场景。</li>
+      <li>修复横屏后开始按钮无法点击的问题，开始层置顶并使用 pointer/touch/click 三重响应；摇杆、开火和检视优先响应；游戏界面独立隔离；摇杆支持八方向斜向移动，人物会朝移动方向转身，并升级 M4、角色装备、掩体、建筑、光影和战场场景。</li>
       <li>删除错题本、我的徽章、得分趋势和最近 10 局入口，只保留更新公告。</li>
       <li>弹幕和反馈移到右上角；设置和聊天保留在底部。</li>
       <li>新增全局文明用语过滤，支持拼音、拆字、符号和常见外语变体；命中后替换为星号并弹窗警告。</li>
@@ -2931,17 +2931,18 @@ function closeNews() {
 #pg_inspect{bottom:calc(150px + env(safe-area-inset-bottom))!important;width:72px!important;height:72px!important;background:radial-gradient(circle at 35% 30%,#38bdf8,#0369a1)!important}
 #pg_aimZone{position:fixed!important;right:0!important;top:0!important;width:58vw!important;height:100%!important;z-index:2!important;pointer-events:auto!important}
 #pg_joystick,#pg_fire,#pg_inspect{z-index:8!important;touch-action:none!important}
+#pg_start:not(.hidden) ~ #pg_joystick,#pg_start:not(.hidden) ~ #pg_fire,#pg_start:not(.hidden) ~ #pg_inspect,#pg_start:not(.hidden) ~ #pg_aimZone{pointer-events:none!important}
 #pg_start,#pg_rotate{z-index:30!important}
 #pg_toast{position:fixed!important;left:50%!important;top:16%!important;transform:translateX(-50%)!important;z-index:10!important;background:rgba(15,23,42,.82)!important;border:1px solid rgba(255,255,255,.18)!important;padding:10px 16px!important;border-radius:999px!important;font-weight:800!important;opacity:0!important;transition:.2s!important;pointer-events:none!important;color:#fff!important}
 #pg_toast.show{opacity:1!important}
-#pg_start{position:absolute!important;inset:0!important;z-index:20!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:24px!important;background:radial-gradient(circle at 50% 30%,rgba(30,64,175,.72),rgba(2,6,23,.94))!important;backdrop-filter:blur(10px)!important}
+#pg_start{position:absolute!important;inset:0!important;z-index:100000!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:24px!important;background:radial-gradient(circle at 50% 30%,rgba(30,64,175,.72),rgba(2,6,23,.94))!important;backdrop-filter:blur(10px)!important}
 #pg_start.hidden{display:none!important}
 #pg_start .card{width:min(520px,92vw)!important;border:1px solid rgba(255,255,255,.18)!important;border-radius:28px!important;padding:28px!important;background:rgba(15,23,42,.88)!important;box-shadow:0 24px 80px rgba(0,0,0,.45)!important;text-align:center!important;color:#fff!important}
 #pg_start h1{margin:0 0 8px!important;font-size:34px!important;letter-spacing:1px!important;color:#fff!important}
 #pg_start p{line-height:1.7!important;color:#cbd5e1!important;margin:10px 0 22px!important}
-#pg_start .btn{display:block!important;width:100%!important;border:0!important;border-radius:16px!important;padding:15px 18px!important;margin:10px 0!important;font-size:18px!important;font-weight:900!important;color:#062018!important;background:linear-gradient(135deg,#5eead4,#a3e635)!important;box-shadow:0 10px 28px rgba(94,234,212,.22)!important;cursor:pointer!important}
+#pg_start .btn{display:block!important;width:100%!important;position:relative!important;z-index:100001!important;pointer-events:auto!important;border:0!important;border-radius:16px!important;padding:15px 18px!important;margin:10px 0!important;font-size:18px!important;font-weight:900!important;color:#062018!important;background:linear-gradient(135deg,#5eead4,#a3e635)!important;box-shadow:0 10px 28px rgba(94,234,212,.22)!important;cursor:pointer!important}
 #pg_start .btn.secondary{background:rgba(255,255,255,.14)!important;color:#fff!important;box-shadow:none!important}
-#pg_rotate{position:absolute!important;inset:0!important;z-index:30!important;display:none!important;align-items:center!important;justify-content:center!important;background:#07111f!important;color:#fff!important;text-align:center!important;padding:30px!important}
+#pg_rotate{position:absolute!important;inset:0!important;z-index:99999!important;display:none!important;align-items:center!important;justify-content:center!important;background:#07111f!important;color:#fff!important;text-align:center!important;padding:30px!important}
 #pg_rotate .phone{width:54px!important;height:92px!important;border:5px solid #fff!important;border-radius:12px!important;margin:0 auto 22px!important;animation:pgrot 1.4s ease-in-out infinite!important}
 @keyframes pgrot{0%,40%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
 @media (orientation:portrait) and (max-width:900px){#pg_rotate{display:flex!important}}
@@ -3280,8 +3281,21 @@ function closeNews() {
   document.addEventListener('mousedown',e=>{if(running&&document.pointerLockElement===renderer.domElement){firing=true;shoot();}});
   document.addEventListener('mouseup',()=>firing=false);
 
-  function start(){if(!scene)init();startPanel.classList.add('hidden');running=true;clock.getDelta();}
-  $('pg_startBtn').onclick=start;$('pg_backBtn').onclick=()=>closePirateGame();
+  function start(){
+    if(!scene)init();
+    startPanel.classList.add('hidden');
+    startPanel.style.display='none';
+    running=true;
+    clock.getDelta();
+    setTimeout(()=>window.dispatchEvent(new Event('resize')),80);
+  }
+  function bindTap(el,fn){
+    el.addEventListener('pointerdown',e=>{e.preventDefault();fn();},{passive:false});
+    el.addEventListener('touchstart',e=>{e.preventDefault();fn();},{passive:false});
+    el.addEventListener('click',e=>{e.preventDefault();fn();});
+  }
+  bindTap($('pg_startBtn'),start);
+  bindTap($('pg_backBtn'),()=>window.closePirateGame&&window.closePirateGame());
   window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 })();
 </script>
@@ -3304,7 +3318,7 @@ document.querySelectorAll('#pg_joystick,#pg_fire,#pg_inspect').forEach(el=>{
     modal.hidden=false;
     document.body.style.overflow='hidden';
     const st=document.getElementById('pg_start');
-    if(st) st.classList.remove('hidden');
+    if(st){st.classList.remove('hidden');st.style.display='flex';}
     if(!loaded){
       loaded=true;
       // 重新执行内嵌脚本：插入 script 节点
