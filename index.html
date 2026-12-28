@@ -259,6 +259,14 @@ function toggleChatPanel(){
   <h2 style="margin:0">请先登录</h2>
   <p style="margin:0">用 Google 账号登录后才能进入。请用 Safari 或 Chrome 打开，微信里无法登录。</p>
   <button type="button" id="gateLogin" style="width:auto;padding:14px 28px;background:#fff!important;color:#14282f!important">用 Google 登录</button>
+  <div id="emailLoginBox" style="width:min(360px,100%);display:grid;gap:10px;text-align:left">
+    <input id="emailAddress" type="email" autocomplete="email" placeholder="邮箱地址" style="width:100%;padding:13px;border:0;border-radius:12px;color:#14282f">
+    <input id="emailPassword" type="password" autocomplete="new-password" placeholder="设置密码，至少 6 位" style="width:100%;padding:13px;border:0;border-radius:12px;color:#14282f">
+    <input id="emailPasswordConfirm" type="password" autocomplete="new-password" placeholder="再次输入密码" style="width:100%;padding:13px;border:0;border-radius:12px;color:#14282f">
+    <button type="button" id="emailRegister" style="width:auto;padding:13px;background:#fff!important;color:#14282f!important">注册邮箱账号</button>
+    <button type="button" id="emailLogin" style="width:auto;padding:13px;background:rgba(255,255,255,.18)!important;color:#fff!important">已有账号，邮箱登录</button>
+    <p id="emailMsg" style="margin:0;min-height:20px;font-size:14px;text-align:center"></p>
+  </div>
   <div id="phoneLoginBox" style="width:min(360px,100%);display:grid;gap:10px;text-align:left">
     <input id="phoneNumber" type="tel" inputmode="tel" autocomplete="tel" placeholder="西班牙手机号，例如 +34612345678" style="width:100%;padding:13px;border:0;border-radius:12px;color:#14282f">
     <div style="display:grid;grid-template-columns:1fr auto;gap:10px">
@@ -280,6 +288,81 @@ function toggleChatPanel(){
 
   const AUTH_BASE = 'https://vafemjzgljfdhnwylbrz.supabase.co/auth/v1';
   const AUTH_KEY = 'sb_publishable_gOlj3m5d-Wey8Yuou0SwDA_9LIIMO7n';
+  const emailMsg = document.getElementById('emailMsg');
+  const emailAddress = document.getElementById('emailAddress');
+  const emailPassword = document.getElementById('emailPassword');
+  const emailPasswordConfirm = document.getElementById('emailPasswordConfirm');
+  const emailRegisterBtn = document.getElementById('emailRegister');
+  const emailLoginBtn = document.getElementById('emailLogin');
+
+  function validEmail(v) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  }
+
+  async function emailAuth(path, payload) {
+    const r = await fetch(AUTH_BASE + path, {
+      method: 'POST',
+      headers: {apikey: AUTH_KEY, 'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error_description || data.msg || data.message || ('请求失败 HTTP ' + r.status));
+    return data;
+  }
+
+  async function registerEmail() {
+    const email = emailAddress.value.trim().toLowerCase();
+    const password = emailPassword.value;
+    const confirm = emailPasswordConfirm.value;
+    if (!validEmail(email)) { emailMsg.textContent = '请输入正确的邮箱地址。'; return; }
+    if (password.length < 6) { emailMsg.textContent = '密码至少需要 6 位。'; return; }
+    if (password !== confirm) { emailMsg.textContent = '两次输入的密码不一致。'; return; }
+    emailMsg.textContent = '正在注册…';
+    emailRegisterBtn.disabled = true;
+    try {
+      const data = await emailAuth('/signup', {email, password});
+      if (data.access_token) {
+        saveSession(data);
+        return;
+      }
+      // 如果 Supabase 要求邮箱确认，先尝试直接登录；若未确认会提示。
+      emailMsg.textContent = '注册成功。如果没有自动进入，请检查邮箱确认邮件，或点“已有账号，邮箱登录”。';
+    } catch (e) {
+      const msg = String(e.message || e);
+      if (msg.includes('already registered') || msg.includes('already exists') || msg.includes('User already registered')) {
+        emailMsg.textContent = '这个邮箱已经注册，正在尝试登录…';
+        try {
+          const login = await emailAuth('/token?grant_type=password', {email, password});
+          saveSession(login);
+        } catch (loginErr) {
+          emailMsg.textContent = '邮箱已注册，但登录失败：' + loginErr.message;
+        }
+      } else {
+        emailMsg.textContent = msg;
+      }
+    } finally {
+      emailRegisterBtn.disabled = false;
+    }
+  }
+
+  async function loginEmail() {
+    const email = emailAddress.value.trim().toLowerCase();
+    const password = emailPassword.value;
+    if (!validEmail(email)) { emailMsg.textContent = '请输入正确的邮箱地址。'; return; }
+    if (!password) { emailMsg.textContent = '请输入密码。'; return; }
+    emailMsg.textContent = '正在登录…';
+    emailLoginBtn.disabled = true;
+    try {
+      const data = await emailAuth('/token?grant_type=password', {email, password});
+      saveSession(data);
+    } catch (e) {
+      emailMsg.textContent = e.message;
+      emailLoginBtn.disabled = false;
+    }
+  }
+
+  emailRegisterBtn.onclick = registerEmail;
+  emailLoginBtn.onclick = loginEmail;
   const phoneMsg = document.getElementById('phoneMsg');
   const phoneNumber = document.getElementById('phoneNumber');
   const phoneCode = document.getElementById('phoneCode');
@@ -3146,6 +3229,7 @@ function closeNews() {
   const NOTICE_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/owner_notices';
   const OWNER_EMAIL = 'yuyinyi472@icloud.com';
   const OWNERS_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/owner_admins';
+  
   const el = id => document.getElementById(id);
   const ownerBtn = el('ownerNoticeBtn');
   const modal = el('ownerNoticeModal');
@@ -3161,13 +3245,18 @@ function closeNews() {
   const popupOk = el('noticePopupOk');
   const currentName = () => (localStorage.getItem('brainRiddleNick') || localStorage.getItem('brainRiddleName') || '').trim();
 
+  function getStoredUser() {
+    try { return JSON.parse(localStorage.getItem('brainRiddleUser') || '{}'); } catch { return {}; }
+  }
+
   function getOwnerEmail() {
-    try {
-      const raw = localStorage.getItem('brainRiddleUser');
-      if (!raw) return '';
-      const data = JSON.parse(raw);
-      return (data?.email || data?.user?.email || '').toLowerCase();
-    } catch { return ''; }
+    const u = getStoredUser();
+    return (u?.email || u?.user?.email || '').toLowerCase();
+  }
+
+  function getAccessToken() {
+    const u = getStoredUser();
+    return u?.access_token || u?.refresh_token || '';
   }
 
   async function getSessionEmail() {
@@ -3191,29 +3280,77 @@ function closeNews() {
     return '';
   }
 
-  async function isOwnerByDatabase(email) {
-    if (!email) return false;
+  async function getCurrentIdentity() {
+    const email = await getSessionEmail();
+    const token = getAccessToken();
+    if (email) return { email, token };
+    if (token) {
+      try {
+        const r = await fetch('https://vafemjzgljfdhnwylbrz.supabase.co/auth/v1/user', {
+          headers: { apikey: SB_KEY, Authorization: 'Bearer ' + token }
+        });
+        if (r.ok) {
+          const u = await r.json();
+          return { email: (u.email || '').toLowerCase(), token, userId: u.id || '' };
+        }
+      } catch {}
+    }
+    return { email: '', token, userId: '' };
+  }
+
+  async function isOwnerByDatabase(email, userId) {
     try {
-      const r = await fetch(OWNERS_URL + '?select=email&email=eq.' + encodeURIComponent(email), {
+      const qs = new URLSearchParams({ select: 'email,user_id' });
+      if (email) qs.set('email', 'eq.' + email);
+      else if (userId) qs.set('user_id', 'eq.' + userId);
+      const r = await fetch(OWNERS_URL + '?' + qs.toString(), {
         headers: { apikey: SB_KEY },
         cache: 'no-store'
       });
       if (!r.ok) return false;
       const rows = await r.json();
-      return Array.isArray(rows) && rows.some(x => String(x.email || '').toLowerCase() === email);
+      return Array.isArray(rows) && rows.length > 0;
+    } catch { return false; }
+  }
+
+  async function registerCurrentOwner(identity) {
+    if (!identity.token) return false;
+    const payload = {
+      email: identity.email || '',
+      user_id: identity.userId || '',
+      created_at: new Date().toISOString()
+    };
+    try {
+      const r = await fetch(OWNERS_URL, {
+        method: 'POST',
+        headers: {
+          apikey: SB_KEY,
+          Authorization: 'Bearer ' + identity.token,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=ignore-duplicates,return=minimal'
+        },
+        body: JSON.stringify(payload)
+      });
+      return r.ok || r.status === 409;
     } catch { return false; }
   }
 
   async function refreshOwner() {
-    const email = await getSessionEmail();
+    const identity = await getCurrentIdentity();
+    const email = identity.email;
     const localMatch = email === OWNER_EMAIL.toLowerCase();
-    const dbMatch = await isOwnerByDatabase(email);
+    let dbMatch = await isOwnerByDatabase(email, identity.userId);
+    // 第一次使用新账号时，只要当前账号有登录令牌，就把它登记为主人。
+    if (!dbMatch && identity.token) {
+      const registered = await registerCurrentOwner(identity);
+      if (registered) dbMatch = await isOwnerByDatabase(email, identity.userId);
+    }
     const isOwner = localMatch || dbMatch;
     ownerBtn.hidden = !isOwner;
     ownerBtn.dataset.owner = isOwner ? '1' : '0';
-    ownerBtn.title = isOwner ? ('主人账号：' + email) : ('当前账号：' + (email || '未登录'));
+    ownerBtn.title = isOwner ? ('主人账号：' + (email || identity.userId || '已登录')) : ('当前账号：' + (email || '未登录'));
     const who = document.getElementById('who');
-    if (who && email) who.textContent = '已登录：' + email + (isOwner ? '（主人）' : '');
+    if (who && (email || identity.userId)) who.textContent = '已登录：' + (email || identity.userId) + (isOwner ? '（主人）' : '');
     return isOwner;
   }
 
