@@ -213,9 +213,9 @@ function toggleChatPanel(){
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-29 15:50</p><ul><li>修复定向公告没有写入接收对象的问题：选中注册账号或设备后，会同时保存昵称、设备 ID、账号 ID 和邮箱，接收端按任意一项匹配。</li><li>空昵称设备也能收到全员公告，不再因为没有填写名字而被跳过。</li><li>公告发布新增“发送给所有人”一键按钮；选择指定用户时会直接列出已注册账号和已登记用户，点一下用户卡片即可选中并发布。</li><li>用户列表现在会分别显示 profiles 和 owner_devices 的读取错误；即使 profiles 未创建，也会尝试显示设备表里的昵称。</li><li>注册用户资料会自动写入 profiles 表；主人可读取邮箱和昵称，普通用户只能读取昵称等公开信息。</li><li>公告接收端现在会同时识别昵称、设备编号、账号 ID 和邮箱，定向公告只会弹给被选中的用户或设备。</li><li>再次下架“银行卡付款”功能：这个功能被重新加了回来，再次收集真实姓名、卡号、有效期、CVC，属于高风险的信息收集行为，已彻底删除。</li><li>修复“发布公告”一直失败的问题：登录后用于证明身份的令牌此前没有被保存，导致每次发公告都会被数据库拒绝；现在登录时会正确保存令牌，并在发公告时带上它。</li><li>反馈功能里又一次把Server酱密钥直接写在了网页代码里，已改为经Supabase后台安全处理，网页源码里不再包含任何密钥。</li><li>登录状态可以自动续期了：之前Google登录大约1小时后会失效，需要手动重新登录才能继续发公告；现在网页会在后台自动换取新的登录凭证，不用再手动重新登录。</li></ul>
+    <p id="updateTime">最后更新：2026-12-29 16:05</p><ul><li>定向公告改为离线也会保留：发布后，目标用户之后打开网页或重新上线时会自动收到；看过并关闭后，本机不会再次弹出。</li><li>修复定向公告没有写入接收对象的问题：选中注册账号或设备后，会同时保存昵称、设备 ID、账号 ID 和邮箱，接收端按任意一项匹配。</li><li>空昵称设备也能收到全员公告，不再因为没有填写名字而被跳过。</li><li>公告发布新增“发送给所有人”一键按钮；选择指定用户时会直接列出已注册账号和已登记用户，点一下用户卡片即可选中并发布。</li><li>用户列表现在会分别显示 profiles 和 owner_devices 的读取错误；即使 profiles 未创建，也会尝试显示设备表里的昵称。</li><li>注册用户资料会自动写入 profiles 表；主人可读取邮箱和昵称，普通用户只能读取昵称等公开信息。</li><li>公告接收端现在会同时识别昵称、设备编号、账号 ID 和邮箱，定向公告只会弹给被选中的用户或设备。</li><li>再次下架“银行卡付款”功能：这个功能被重新加了回来，再次收集真实姓名、卡号、有效期、CVC，属于高风险的信息收集行为，已彻底删除。</li><li>修复“发布公告”一直失败的问题：登录后用于证明身份的令牌此前没有被保存，导致每次发公告都会被数据库拒绝；现在登录时会正确保存令牌，并在发公告时带上它。</li><li>反馈功能里又一次把Server酱密钥直接写在了网页代码里，已改为经Supabase后台安全处理，网页源码里不再包含任何密钥。</li><li>登录状态可以自动续期了：之前Google登录大约1小时后会失效，需要手动重新登录才能继续发公告；现在网页会在后台自动换取新的登录凭证，不用再手动重新登录。</li></ul>
     <ul id="updateLog">
-      <li>公告发布入口仅对主人邮箱 yuyinyi472@icloud.com 登录账号显示；公告只在发布时，对当前在线且正在打开网页的玩家弹出，每条公告在同一设备只显示一次，离线玩家之后登录不会补弹。</li>
+      <li>公告发布入口仅对主人邮箱 yuyinyi472@icloud.com 登录账号显示；定向公告会保留在数据库中，目标用户之后打开网页或重新上线时会收到，关闭后在该设备不再重复弹出。</li>
       <li>赞赏鼓励新增银行卡付款入口；页面仅收集持卡人、银行卡号、有效期、CVC 和金额，付款成功后通过 Server 酱发送微信通知。该银行卡付款流程为页面演示，不进行真实转账，也不保存银行卡信息。</li>
       <li>移除已删除的 M4 靶场入口、弹窗、控件、内嵌游戏源码和相关启动脚本，清理无用样式与公告残留。</li>
       <li>删除错题本、我的徽章、得分趋势和最近 10 局入口，只保留更新公告。</li>
@@ -3563,8 +3563,6 @@ function closeNews() {
   });
   cancel.addEventListener('click', () => modal.classList.add('hidden'));
   modal.addEventListener('click', e => { if (e.target === modal) modal.classList.add('hidden'); });
-  popupOk.addEventListener('click', () => popup.classList.add('hidden'));
-
   submit.addEventListener('click', async () => {
     const isOwner = await refreshOwner();
     if (!isOwner) { msg.textContent = '只有主人账号可以发布公告。'; return; }
@@ -3637,25 +3635,16 @@ function closeNews() {
     }
   });
 
-  const shownKey = 'brainRiddleShownNotices';
-  const sessionKey = 'brainRiddleOnlineSession';
-  function getShownIds() {
+  const shownKey = 'brainRiddleReadNotices';
+  function getReadIds() {
     try { return new Set(JSON.parse(localStorage.getItem(shownKey) || '[]')); }
     catch { return new Set(); }
   }
-  function markShown(id) {
-    const ids = getShownIds();
+  function markRead(id) {
+    const ids = getReadIds();
     ids.add(String(id));
-    const arr = Array.from(ids).slice(-200);
+    const arr = Array.from(ids).slice(-500);
     try { localStorage.setItem(shownKey, JSON.stringify(arr)); } catch {}
-  }
-  function currentSession() {
-    let sid = sessionStorage.getItem(sessionKey);
-    if (!sid) {
-      sid = 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
-      sessionStorage.setItem(sessionKey, sid);
-    }
-    return sid;
   }
   function isOnlineNow() {
     return navigator.onLine !== false && !document.hidden;
@@ -3669,14 +3658,13 @@ function closeNews() {
       const myEmail = (identity.email || '').toLowerCase();
       const myProfileId = identity.userId || '';
       const selectFields = 'id,target,target_devices,target_profile_ids,target_emails,text,created_at';
-      const r = await fetch(NOTICE_URL + '?select=' + encodeURIComponent(selectFields) + '&order=id.desc&limit=20', {headers: {apikey: SB_KEY}, cache: 'no-store'});
+      const r = await fetch(NOTICE_URL + '?select=' + encodeURIComponent(selectFields) + '&order=id.desc&limit=50', {headers: {apikey: SB_KEY}, cache: 'no-store'});
       if (!r.ok) return;
       const rows = await r.json();
-      const shown = getShownIds();
-      const now = Date.now();
+      const read = getReadIds();
       const myDeviceId = currentDeviceId();
       for (const mine of rows) {
-        if (!mine || !mine.id || shown.has(String(mine.id))) continue;
+        if (!mine || !mine.id || read.has(String(mine.id))) continue;
         const targetNames = (mine.target || '').split(',').map(x => x.trim()).filter(Boolean);
         const targetDevices = (mine.target_devices || '').split(',').map(x => x.trim()).filter(Boolean);
         const targetProfileIds = (mine.target_profile_ids || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -3689,16 +3677,18 @@ function closeNews() {
           const emailMatch = myEmail && targetEmails.includes(myEmail);
           if (!nameMatch && !deviceMatch && !profileMatch && !emailMatch) continue;
         }
-        const created = mine.created_at ? Date.parse(mine.created_at) : NaN;
-        // 只弹本次在线期间发布的新公告；刷新/重开页面后，旧公告不再补弹。
-        if (!Number.isFinite(created) || now - created > 10 * 60 * 1000) continue;
         popupText.textContent = mine.text;
         popup.classList.remove('hidden');
-        markShown(mine.id);
+        markRead(mine.id);
         break;
       }
     } catch {}
   }
+
+  popupOk.addEventListener('click', () => {
+    popup.classList.add('hidden');
+    setTimeout(loadNotices, 300);
+  });
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) loadNotices();
@@ -3708,7 +3698,7 @@ function closeNews() {
   window.addEventListener('storage', refreshOwner);
   window.addEventListener('focus', refreshOwner);
   setInterval(refreshOwner, 1000);
-  setInterval(loadNotices, 1500);
+  setInterval(loadNotices, 3000);
   setInterval(registerCurrentDevice, 30000);
   if (window.supabase && window.supabase.auth) {
     window.supabase.auth.onAuthStateChange(() => refreshOwner());
