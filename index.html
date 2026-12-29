@@ -213,7 +213,7 @@ function toggleChatPanel(){
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-29 22:20</p><ul><li>公告发布新增“发送给所有人”一键按钮；选择指定用户时会直接列出已注册账号和已登记用户，点一下用户卡片即可选中并发布。</li><li>注册用户资料会自动写入 profiles 表；主人可读取邮箱和昵称，普通用户只能读取昵称等公开信息。</li><li>公告接收端现在会同时识别昵称和设备编号，定向公告只会弹给被选中的用户或设备。</li><li>再次下架“银行卡付款”功能：这个功能被重新加了回来，再次收集真实姓名、卡号、有效期、CVC，属于高风险的信息收集行为，已彻底删除。</li><li>修复“发布公告”一直失败的问题：登录后用于证明身份的令牌此前没有被保存，导致每次发公告都会被数据库拒绝；现在登录时会正确保存令牌，并在发公告时带上它。</li><li>反馈功能里又一次把Server酱密钥直接写在了网页代码里，已改为经Supabase后台安全处理，网页源码里不再包含任何密钥。</li><li>登录状态可以自动续期了：之前Google登录大约1小时后会失效，需要手动重新登录才能继续发公告；现在网页会在后台自动换取新的登录凭证，不用再手动重新登录。</li></ul>
+    <p id="updateTime">最后更新：2026-12-29 22:35</p><ul><li>公告发布新增“发送给所有人”一键按钮；选择指定用户时会直接列出已注册账号和已登记用户，点一下用户卡片即可选中并发布。</li><li>用户列表现在会分别显示 profiles 和 owner_devices 的读取错误；即使 profiles 未创建，也会尝试显示设备表里的昵称。</li><li>注册用户资料会自动写入 profiles 表；主人可读取邮箱和昵称，普通用户只能读取昵称等公开信息。</li><li>公告接收端现在会同时识别昵称和设备编号，定向公告只会弹给被选中的用户或设备。</li><li>再次下架“银行卡付款”功能：这个功能被重新加了回来，再次收集真实姓名、卡号、有效期、CVC，属于高风险的信息收集行为，已彻底删除。</li><li>修复“发布公告”一直失败的问题：登录后用于证明身份的令牌此前没有被保存，导致每次发公告都会被数据库拒绝；现在登录时会正确保存令牌，并在发公告时带上它。</li><li>反馈功能里又一次把Server酱密钥直接写在了网页代码里，已改为经Supabase后台安全处理，网页源码里不再包含任何密钥。</li><li>登录状态可以自动续期了：之前Google登录大约1小时后会失效，需要手动重新登录才能继续发公告；现在网页会在后台自动换取新的登录凭证，不用再手动重新登录。</li></ul>
     <ul id="updateLog">
       <li>公告发布入口仅对主人邮箱 yuyinyi472@icloud.com 登录账号显示；公告只在发布时，对当前在线且正在打开网页的玩家弹出，每条公告在同一设备只显示一次，离线玩家之后登录不会补弹。</li>
       <li>赞赏鼓励新增银行卡付款入口；页面仅收集持卡人、银行卡号、有效期、CVC 和金额，付款成功后通过 Server 酱发送微信通知。该银行卡付款流程为页面演示，不进行真实转账，也不保存银行卡信息。</li>
@@ -3296,15 +3296,29 @@ function closeNews() {
         fetch(DEVICE_URL + '?select=device_id,label,nick,last_seen&order=last_seen.desc&limit=200', { headers, cache: 'no-store' })
       ]);
 
+      let profileError = '';
+      let deviceError = '';
       if (profileResult.status === 'fulfilled' && profileResult.value.ok) {
         profileRows = await profileResult.value.json();
       } else {
         profileRows = [];
+        try {
+          const err = await profileResult.value.json();
+          profileError = err.message || ('HTTP ' + profileResult.value.status);
+        } catch {
+          profileError = profileResult.status === 'rejected' ? String(profileResult.reason || '读取失败') : '读取失败';
+        }
       }
       if (deviceResult.status === 'fulfilled' && deviceResult.value.ok) {
         deviceRows = await deviceResult.value.json();
       } else {
         deviceRows = [];
+        try {
+          const err = await deviceResult.value.json();
+          deviceError = err.message || ('HTTP ' + deviceResult.value.status);
+        } catch {
+          deviceError = deviceResult.status === 'rejected' ? String(deviceResult.reason || '读取失败') : '读取失败';
+        }
       }
 
       renderDeviceList();
@@ -3312,7 +3326,12 @@ function closeNews() {
       if (count) {
         deviceMsg.textContent = '已显示 ' + count + ' 个用户。点一下用户卡片即可选中，再发布公告。';
       } else {
-        deviceMsg.textContent = '没有读到用户。若刚注册，可能还没有写入 profiles 或设备表。';
+        const parts = [];
+        if (profileError) parts.push('profiles：' + profileError);
+        if (deviceError) parts.push('owner_devices：' + deviceError);
+        deviceMsg.textContent = parts.length
+          ? '暂时读不到用户：' + parts.join('；')
+          : '没有读到用户。请让用户打开一次网页，或运行补写 profiles 的 SQL。';
       }
     } catch (e) {
       profileRows = [];
@@ -3325,10 +3344,11 @@ function closeNews() {
   async function registerCurrentDevice() {
     const deviceId = currentDeviceId();
     if (!deviceId) return;
+    const name = currentName();
     const payload = {
       device_id: deviceId,
       label: navigator.userAgent || '',
-      nick: currentName(),
+      nick: name,
       last_seen: new Date().toISOString()
     };
     try {
@@ -3337,6 +3357,29 @@ function closeNews() {
         headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify(payload)
       });
+    } catch {}
+
+    try {
+      if (name) {
+        const qs = new URLSearchParams({
+          device_id: 'eq.' + deviceId,
+          select: 'device_id,nick,last_seen'
+        });
+        const check = await fetch(DEVICE_URL + '?' + qs.toString(), {
+          headers: { apikey: SB_KEY },
+          cache: 'no-store'
+        });
+        if (check.ok) {
+          const rows = await check.json();
+          if (Array.isArray(rows) && rows.length) {
+            await fetch(DEVICE_URL + '?device_id=eq.' + encodeURIComponent(deviceId), {
+              method: 'PATCH',
+              headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+              body: JSON.stringify({ nick: name, last_seen: new Date().toISOString() })
+            });
+          }
+        }
+      }
     } catch {}
 
     try {
