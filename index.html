@@ -213,9 +213,9 @@ function toggleChatPanel(){
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-29 08:45</p>
+    <p id="updateTime">最后更新：2026-12-29 02:05</p>
     <ul id="updateLog">
-      <li>修复公告发布时的令牌过期问题：发布前自动刷新令牌；若数据库仍返回 401，会强制刷新一次并重试，同时记录公告发布者 ID。</li>
+      <li>修复公告发布时的令牌过期问题：发布前自动刷新令牌；若数据库仍返回 401，会强制刷新一次并重试，同时记录公告发布者 ID。</li><li>公告轮询改为只按本机已读记录过滤，不再限制发布时间；读取失败时会在控制台显示具体状态码和错误。</li>
 
       <li>公告发布入口仅对主人邮箱 yuyinyi472@icloud.com 登录账号显示；公告只在发布时，对当前在线且正在打开网页的玩家弹出，每条公告在同一设备只显示一次，离线玩家之后登录不会补弹。</li>
       <li>赞赏鼓励新增银行卡付款入口；页面仅收集持卡人、银行卡号、有效期、CVC 和金额，付款成功后通过 Server 酱发送微信通知。该银行卡付款流程为页面演示，不进行真实转账，也不保存银行卡信息。</li>
@@ -3497,23 +3497,25 @@ function closeNews() {
       const myName = currentName();
       if (!myName || !isOnlineNow()) return;
       const r = await fetch(NOTICE_URL + '?select=id,target,text,created_at&order=id.desc&limit=20', {headers: {apikey: SB_KEY}, cache: 'no-store'});
-      if (!r.ok) return;
+      if (!r.ok) {
+        let detail = '';
+        try { detail = (await r.json()).message || ''; } catch {}
+        console.warn('公告读取失败', r.status, detail);
+        return;
+      }
       const rows = await r.json();
       const shown = getShownIds();
-      const session = currentSession();
-      const now = Date.now();
       for (const mine of rows) {
         if (!mine || !mine.id || shown.has(String(mine.id))) continue;
         if (mine.target && mine.target.trim() !== myName) continue;
-        const created = mine.created_at ? Date.parse(mine.created_at) : NaN;
-        // 只弹本次在线期间发布的新公告；刷新/重开页面后，旧公告不再补弹。
-        if (!Number.isFinite(created) || now - created > 10 * 60 * 1000) continue;
         popupText.textContent = mine.text;
         popup.classList.remove('hidden');
         markShown(mine.id);
         break;
       }
-    } catch {}
+    } catch (e) {
+      console.warn('公告轮询异常', e);
+    }
   }
 
   document.addEventListener('visibilitychange', () => {
