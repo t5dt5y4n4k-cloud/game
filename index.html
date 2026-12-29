@@ -213,8 +213,10 @@ function toggleChatPanel(){
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-28 20:42</p>
+    <p id="updateTime">最后更新：2026-12-29 08:28</p>
     <ul id="updateLog">
+      <li>修复登录令牌保存与携带：Google 登录现在会保存访问令牌、刷新令牌和过期时间；发布公告前会自动刷新过期令牌，并使用当前登录令牌请求数据库。</li>
+
       <li>公告发布入口仅对主人邮箱 yuyinyi472@icloud.com 登录账号显示；公告只在发布时，对当前在线且正在打开网页的玩家弹出，每条公告在同一设备只显示一次，离线玩家之后登录不会补弹。</li>
       <li>赞赏鼓励新增银行卡付款入口；页面仅收集持卡人、银行卡号、有效期、CVC 和金额，付款成功后通过 Server 酱发送微信通知。该银行卡付款流程为页面演示，不进行真实转账，也不保存银行卡信息。</li>
       <li>移除已删除的 M4 靶场入口、弹窗、控件、内嵌游戏源码和相关启动脚本，清理无用样式与公告残留。</li>
@@ -2489,7 +2491,15 @@ setInterval(loadLikes, 15000);
     const r = await fetch(BASE + '/user', {headers: {apikey: SB_KEY, Authorization: 'Bearer ' + token}});
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const u = await r.json();
-    localStorage.setItem('brainRiddleUser', JSON.stringify({email: u.email}));
+    const session = {
+      email: u.email || '',
+      phone: u.phone || '',
+      user_id: u.id || '',
+      access_token: token,
+      refresh_token: hash.get('refresh_token') || '',
+      expires_at: Number(hash.get('expires_at')) || (Date.now() + Number(hash.get('expires_in') || 3600) * 1000)
+    };
+    localStorage.setItem('brainRiddleUser', JSON.stringify(session));
     localStorage.removeItem('brainRiddleName');
     localStorage.removeItem('brainRiddleNick');
     localStorage.setItem('brainRiddleAskName', '1');
@@ -3258,7 +3268,36 @@ function closeNews() {
 
   function getAccessToken() {
     const u = getStoredUser();
-    return u?.access_token || u?.refresh_token || '';
+    return u?.access_token || '';
+  }
+
+  async function ensureAccessToken() {
+    const u = getStoredUser();
+    if (u?.access_token) {
+      const expiresAt = Number(u.expires_at || 0);
+      if (!expiresAt || expiresAt > Date.now() + 60000) return u.access_token;
+    }
+    if (!u?.refresh_token) return '';
+    try {
+      const r = await fetch('https://vafemjzgljfdhnwylbrz.supabase.co/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: u.refresh_token })
+      });
+      if (!r.ok) return '';
+      const data = await r.json();
+      if (!data.access_token) return '';
+      const next = {
+        ...u,
+        access_token: data.access_token,
+        refresh_token: data.refresh_token || u.refresh_token,
+        expires_at: Date.now() + Number(data.expires_in || 3600) * 1000
+      };
+      localStorage.setItem('brainRiddleUser', JSON.stringify(next));
+      return next.access_token;
+    } catch {
+      return '';
+    }
   }
 
   async function getSessionEmail() {
@@ -3283,9 +3322,10 @@ function closeNews() {
   }
 
   async function getCurrentIdentity() {
-    const email = await getSessionEmail();
-    const token = getAccessToken();
-    if (email) return { email, token };
+    const token = await ensureAccessToken();
+    const stored = getStoredUser();
+    let email = (stored.email || stored.user?.email || '').toLowerCase();
+    let userId = stored.user_id || stored.user?.id || '';
     if (token) {
       try {
         const r = await fetch('https://vafemjzgljfdhnwylbrz.supabase.co/auth/v1/user', {
@@ -3293,11 +3333,15 @@ function closeNews() {
         });
         if (r.ok) {
           const u = await r.json();
-          return { email: (u.email || '').toLowerCase(), token, userId: u.id || '' };
+          email = (u.email || email || '').toLowerCase();
+          userId = u.id || userId;
+          const next = { ...stored, email, user_id: userId, access_token: token };
+          localStorage.setItem('brainRiddleUser', JSON.stringify(next));
         }
       } catch {}
     }
-    return { email: '', token, userId: '' };
+    if (!email) email = await getSessionEmail();
+    return { email, token, userId };
   }
 
   async function isOwnerByDatabase(email, userId) {
@@ -3384,11 +3428,9 @@ function closeNews() {
     msg.style.color = '#667780';
     msg.textContent = '正在发布公告。';
     try {
-      const headers = { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
-      if (window.supabase && window.supabase.auth) {
-        const { data } = await window.supabase.auth.getSession();
-        if (data?.session?.access_token) headers.Authorization = 'Bearer ' + data.session.access_token;
-      }
+      const token = await ensureAccessToken();
+      if (!token) throw new Error('登录令牌已失效，请退出后重新登录。');
+      const headers = { apikey: SB_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
       const r = await fetch(NOTICE_URL, {
         method: 'POST',
         headers,
