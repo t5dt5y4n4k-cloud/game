@@ -213,9 +213,9 @@ function toggleChatPanel(){
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-29 02:05</p>
+    <p id="updateTime">最后更新：2026-12-29 02:15</p>
     <ul id="updateLog">
-      <li>修复公告发布时的令牌过期问题：发布前自动刷新令牌；若数据库仍返回 401，会强制刷新一次并重试，同时记录公告发布者 ID。</li><li>公告轮询改为只按本机已读记录过滤，不再限制发布时间；读取失败时会在控制台显示具体状态码和错误。</li>
+      <li>修复公告发布时的令牌过期问题：发布前自动刷新令牌；若数据库仍返回 401，会强制刷新一次并重试，同时记录公告发布者 ID。</li><li>公告轮询改为只按本机已读记录过滤，不再限制发布时间；读取失败时会在控制台显示具体状态码和错误。</li><li>修复聊天面板自动刷新可能停止的问题：打开聊天后每 2 秒刷新，关闭时停止，页面重新可见时立即恢复轮询。</li><li>公告轮询增加防重复请求和调试日志；没有填写名字、目标昵称不一致或已读记录命中时，控制台会显示原因。</li>
 
       <li>公告发布入口仅对主人邮箱 yuyinyi472@icloud.com 登录账号显示；公告只在发布时，对当前在线且正在打开网页的玩家弹出，每条公告在同一设备只显示一次，离线玩家之后登录不会补弹。</li>
       <li>赞赏鼓励新增银行卡付款入口；页面仅收集持卡人、银行卡号、有效期、CVC 和金额，付款成功后通过 Server 酱发送微信通知。该银行卡付款流程为页面演示，不进行真实转账，也不保存银行卡信息。</li>
@@ -2410,12 +2410,29 @@ setInterval(loadLikes, 15000);
     paintNick();
   };
   paintNick();
-  el('chatBtn').onclick = () => {
-    toggleChatPanel();
+  function startChatPolling() {
     clearInterval(timer);
-    if (!el('chat').hidden) { last = ''; load(); timer = setInterval(load, 2000); }
+    last = '';
+    load();
+    timer = setInterval(load, 2000);
+  }
+  function stopChatPolling() {
+    clearInterval(timer);
+    timer = null;
+  }
+  el('chatBtn').onclick = () => {
+    const willOpen = el('chat').hidden;
+    toggleChatPanel();
+    if (willOpen) startChatPolling();
+    else stopChatPolling();
   };
-  el('chatClose').onclick = () => toggleChatPanel();
+  el('chatClose').onclick = () => {
+    toggleChatPanel();
+    stopChatPolling();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !el('chat').hidden) startChatPolling();
+  });
   el('chatSend').onclick = send;
   el('chatText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) send(); });
 })();
@@ -3492,10 +3509,17 @@ function closeNews() {
     return navigator.onLine !== false && !document.hidden;
   }
 
+  let noticePolling = false;
   async function loadNotices() {
+    if (noticePolling) return;
+    noticePolling = true;
     try {
       const myName = currentName();
-      if (!myName || !isOnlineNow()) return;
+      if (!myName) {
+        console.info('公告跳过：当前还没有填写名字');
+        return;
+      }
+      if (!isOnlineNow()) return;
       const r = await fetch(NOTICE_URL + '?select=id,target,text,created_at&order=id.desc&limit=20', {headers: {apikey: SB_KEY}, cache: 'no-store'});
       if (!r.ok) {
         let detail = '';
@@ -3505,16 +3529,22 @@ function closeNews() {
       }
       const rows = await r.json();
       const shown = getShownIds();
+      let matched = 0;
       for (const mine of rows) {
         if (!mine || !mine.id || shown.has(String(mine.id))) continue;
-        if (mine.target && mine.target.trim() !== myName) continue;
+        const target = (mine.target || '').trim();
+        if (target && target !== myName) continue;
+        matched++;
         popupText.textContent = mine.text;
         popup.classList.remove('hidden');
         markShown(mine.id);
         break;
       }
+      console.info('公告轮询', {name: myName, rows: rows.length, matched, shown: shown.size});
     } catch (e) {
       console.warn('公告轮询异常', e);
+    } finally {
+      noticePolling = false;
     }
   }
 
