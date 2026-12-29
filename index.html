@@ -213,7 +213,7 @@ function toggleChatPanel(){
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-29 16:38</p><ul><li>修复指定用户公告的接收对象保存问题：选中用户后，昵称、设备 ID、账号 ID、邮箱会一起写入；即使部分字段为空，也能按昵称匹配。</li><li>用户列表改为每秒刷新在线状态；设备每秒发送心跳，15 秒内有心跳显示为在线。</li><li>公告只在发布后的 60 秒内，给当时在线的用户弹出；超过 1 分钟后，即使重新上线也不会补弹。看过并关闭后，本机不会再次弹出。</li><li>修复定向公告没有写入接收对象的问题：选中注册账号或设备后，会同时保存昵称、设备 ID、账号 ID 和邮箱，接收端按任意一项匹配。</li><li>空昵称设备也能收到全员公告，不再因为没有填写名字而被跳过。</li><li>公告发布新增“发送给所有人”一键按钮；选择指定用户时会直接列出已注册账号和已登记用户，点一下用户卡片即可选中并发布。</li><li>用户列表现在会分别显示 profiles 和 owner_devices 的读取错误；即使 profiles 未创建，也会尝试显示设备表里的昵称。</li><li>注册用户资料会自动写入 profiles 表；主人可读取邮箱和昵称，普通用户只能读取昵称等公开信息。</li><li>公告接收端现在会同时识别昵称、设备编号、账号 ID 和邮箱，定向公告只会弹给被选中的用户或设备。</li><li>再次下架“银行卡付款”功能：这个功能被重新加了回来，再次收集真实姓名、卡号、有效期、CVC，属于高风险的信息收集行为，已彻底删除。</li><li>修复“发布公告”一直失败的问题：登录后用于证明身份的令牌此前没有被保存，导致每次发公告都会被数据库拒绝；现在登录时会正确保存令牌，并在发公告时带上它。</li><li>反馈功能里又一次把Server酱密钥直接写在了网页代码里，已改为经Supabase后台安全处理，网页源码里不再包含任何密钥。</li><li>登录状态可以自动续期了：之前Google登录大约1小时后会失效，需要手动重新登录才能继续发公告；现在网页会在后台自动换取新的登录凭证，不用再手动重新登录。</li></ul>
+    <p id="updateTime">最后更新：2026-12-29</p><ul><li>补充了纪念梁杰财弹窗里的最新进展：家属已于12月25日从纽约飞往中国广东恩平老家，当面告知他75岁的母亲噩耗，并按家乡习俗安放灵位；同时补充了案中一名15岁女孩的家事法庭最新裁定（法官认定她的行为未导致梁杰财死亡）及其释放条件、下次开庭日期，以及另两名嫌疑人的案件进展。</li></ul>
     <ul id="updateLog">
       <li>公告发布入口仅对主人邮箱 yuyinyi472@icloud.com 登录账号显示；定向公告会保留在数据库中，目标用户之后打开网页或重新上线时会收到，关闭后在该设备不再重复弹出。</li>
       <li>赞赏鼓励新增银行卡付款入口；页面仅收集持卡人、银行卡号、有效期、CVC 和金额，付款成功后通过 Server 酱发送微信通知。该银行卡付款流程为页面演示，不进行真实转账，也不保存银行卡信息。</li>
@@ -250,6 +250,8 @@ function toggleChatPanel(){
     <h2 style="color:#fff;margin:8px 0">纪念梁杰财</h2>
     <p style="text-align:left"><b>发生了什么：</b>2026年11月25日（感恩节前夜），42岁的华人厨师梁杰财下班乘纽约地铁回家时，在布鲁克林 Fort Hamilton Parkway 站遭三名未成年人袭击，头部重伤，12月4日去世。</p>
     <p style="text-align:left">三名嫌疑人已被捕并受到指控，案件仍在司法程序中。事件引起广泛关注，美国多地有民众集会悼念，呼吁公共交通安全。</p>
+    <p style="text-align:left"><b>最新进展：</b>家属此前担心噩耗会加重梁杰财75岁母亲的心脏病，隐瞒了一个多月。2026年12月25日夜，家人从纽约启程飞往中国广东恩平老家，由表亲当面告知老人噩耗，并按家乡习俗把他的灵位安放在祖先牌位旁。</p>
+    <p style="text-align:left">案中一名当时15岁的女孩，此前被控在地铁上参与了与梁杰财的最初冲突（偷逃车费、三级殴打未遂、三级恐吓等轻罪），但家事法庭法官12月下旬裁定，她的行为并未导致梁杰财死亡，不认定她引发了致命冲突；她此前已被保释回家，由母亲监管、接受家教并被禁止联系受害者家属，案件将在1月11日再开庭。另两名嫌疑人中，17岁男子将以成人罪名受审；13岁男孩的案件仍在家事法庭审理中。</p>
     <p>愿逝者安息。</p>
     <p style="color:#fff;font-size:22px;font-weight:800;letter-spacing:.15em">纽约，还我华人！</p>
     <button type="button" onclick="closeMemorialAndShowNews()" style="width:100%;padding:14px;background:#fff!important;color:#000!important">关闭</button>
@@ -560,7 +562,7 @@ function toggleChatPanel(){
     </div>
 <p id="st" role="status"></p>
 </div>
-<p style="text-align:center;margin:16px 0 0;font-size:14px">作者：忻弈<br>AI 协作：Claude、豆包<br>v3.9 正式版</p>
+<p style="text-align:center;margin:16px 0 0;font-size:14px">作者：忻弈<br>AI 协作：Claude、豆包<br>v8.3 正式版（修复版）</p>
 </main>
 
 <div id="ownerNoticeModal" class="agreement-modal hidden" style="z-index:99999">
@@ -2395,12 +2397,15 @@ setInterval(loadLikes, 15000);
     paintNick();
   };
   paintNick();
-  el('chatBtn').onclick = () => {
-    toggleChatPanel();
+  window.addEventListener('chatPanelOpened', () => {
     clearInterval(timer);
-    if (!el('chat').hidden) { last = ''; load(); timer = setInterval(load, 2000); }
-  };
-  el('chatClose').onclick = () => toggleChatPanel();
+    last = '';
+    load();
+    timer = setInterval(() => {
+      if (el('chat').hidden) { clearInterval(timer); return; }
+      load();
+    }, 2000);
+  });
   el('chatSend').onclick = send;
   el('chatText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) send(); });
 })();
