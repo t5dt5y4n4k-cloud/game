@@ -213,7 +213,7 @@ function toggleChatPanel(){
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-29 16:05</p><ul><li>定向公告改为离线也会保留：发布后，目标用户之后打开网页或重新上线时会自动收到；看过并关闭后，本机不会再次弹出。</li><li>修复定向公告没有写入接收对象的问题：选中注册账号或设备后，会同时保存昵称、设备 ID、账号 ID 和邮箱，接收端按任意一项匹配。</li><li>空昵称设备也能收到全员公告，不再因为没有填写名字而被跳过。</li><li>公告发布新增“发送给所有人”一键按钮；选择指定用户时会直接列出已注册账号和已登记用户，点一下用户卡片即可选中并发布。</li><li>用户列表现在会分别显示 profiles 和 owner_devices 的读取错误；即使 profiles 未创建，也会尝试显示设备表里的昵称。</li><li>注册用户资料会自动写入 profiles 表；主人可读取邮箱和昵称，普通用户只能读取昵称等公开信息。</li><li>公告接收端现在会同时识别昵称、设备编号、账号 ID 和邮箱，定向公告只会弹给被选中的用户或设备。</li><li>再次下架“银行卡付款”功能：这个功能被重新加了回来，再次收集真实姓名、卡号、有效期、CVC，属于高风险的信息收集行为，已彻底删除。</li><li>修复“发布公告”一直失败的问题：登录后用于证明身份的令牌此前没有被保存，导致每次发公告都会被数据库拒绝；现在登录时会正确保存令牌，并在发公告时带上它。</li><li>反馈功能里又一次把Server酱密钥直接写在了网页代码里，已改为经Supabase后台安全处理，网页源码里不再包含任何密钥。</li><li>登录状态可以自动续期了：之前Google登录大约1小时后会失效，需要手动重新登录才能继续发公告；现在网页会在后台自动换取新的登录凭证，不用再手动重新登录。</li></ul>
+    <p id="updateTime">最后更新：2026-12-29 16:18</p><ul><li>用户列表改为每秒刷新在线状态；设备每秒发送心跳，15 秒内有心跳显示为在线。</li><li>定向公告改为离线也会保留：发布后，目标用户之后打开网页或重新上线时会自动收到；看过并关闭后，本机不会再次弹出。</li><li>修复定向公告没有写入接收对象的问题：选中注册账号或设备后，会同时保存昵称、设备 ID、账号 ID 和邮箱，接收端按任意一项匹配。</li><li>空昵称设备也能收到全员公告，不再因为没有填写名字而被跳过。</li><li>公告发布新增“发送给所有人”一键按钮；选择指定用户时会直接列出已注册账号和已登记用户，点一下用户卡片即可选中并发布。</li><li>用户列表现在会分别显示 profiles 和 owner_devices 的读取错误；即使 profiles 未创建，也会尝试显示设备表里的昵称。</li><li>注册用户资料会自动写入 profiles 表；主人可读取邮箱和昵称，普通用户只能读取昵称等公开信息。</li><li>公告接收端现在会同时识别昵称、设备编号、账号 ID 和邮箱，定向公告只会弹给被选中的用户或设备。</li><li>再次下架“银行卡付款”功能：这个功能被重新加了回来，再次收集真实姓名、卡号、有效期、CVC，属于高风险的信息收集行为，已彻底删除。</li><li>修复“发布公告”一直失败的问题：登录后用于证明身份的令牌此前没有被保存，导致每次发公告都会被数据库拒绝；现在登录时会正确保存令牌，并在发公告时带上它。</li><li>反馈功能里又一次把Server酱密钥直接写在了网页代码里，已改为经Supabase后台安全处理，网页源码里不再包含任何密钥。</li><li>登录状态可以自动续期了：之前Google登录大约1小时后会失效，需要手动重新登录才能继续发公告；现在网页会在后台自动换取新的登录凭证，不用再手动重新登录。</li></ul>
     <ul id="updateLog">
       <li>公告发布入口仅对主人邮箱 yuyinyi472@icloud.com 登录账号显示；定向公告会保留在数据库中，目标用户之后打开网页或重新上线时会收到，关闭后在该设备不再重复弹出。</li>
       <li>赞赏鼓励新增银行卡付款入口；页面仅收集持卡人、银行卡号、有效期、CVC 和金额，付款成功后通过 Server 酱发送微信通知。该银行卡付款流程为页面演示，不进行真实转账，也不保存银行卡信息。</li>
@@ -3155,6 +3155,7 @@ function closeNews() {
   const refreshDevicesBtn = el('refreshNoticeDevices');
   const DEVICE_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/owner_devices';
   const PROFILE_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/profiles';
+  const PRESENCE_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/device_presence';
   const OWNER_EMAIL_LOWER = OWNER_EMAIL.toLowerCase();
   let noticeScope = 'all';
   let selectedDeviceIds = new Set();
@@ -3163,6 +3164,7 @@ function closeNews() {
   let selectedEmails = new Set();
   let deviceRows = [];
   let profileRows = [];
+  let presenceRows = [];
   const currentName = () => (localStorage.getItem('brainRiddleNick') || localStorage.getItem('brainRiddleName') || '').trim();
   const currentDeviceId = () => {
     try {
@@ -3222,6 +3224,18 @@ function closeNews() {
       if ((row.last_seen || row.updated_at || row.created_at || '') > item.lastSeen) item.lastSeen = row.last_seen || row.updated_at || row.created_at;
     });
 
+    const presenceMap = new Map();
+    presenceRows.forEach(row => {
+      const id = String(row.device_id || '');
+      if (!id) return;
+      const heartbeat = row.last_heartbeat || '';
+      const age = heartbeat ? Date.now() - Date.parse(heartbeat) : Infinity;
+      presenceMap.set(id, {
+        heartbeat,
+        online: row.online === true || age <= 15000
+      });
+    });
+
     deviceRows.forEach(row => {
       const name = (row.nick || '').trim();
       const id = String(row.device_id || '');
@@ -3234,6 +3248,8 @@ function closeNews() {
           profileId: '',
           deviceIds: new Set(),
           lastSeen: row.last_seen || '',
+          online: false,
+          heartbeat: '',
           source: '已登记设备'
         });
       }
@@ -3241,7 +3257,22 @@ function closeNews() {
       item.deviceIds.add(id);
       if (!item.name && name) item.name = name;
       if ((row.last_seen || '') > item.lastSeen) item.lastSeen = row.last_seen;
+      const presence = presenceMap.get(id);
+      if (presence) {
+        item.online = item.online || presence.online;
+        if (presence.heartbeat > item.heartbeat) item.heartbeat = presence.heartbeat;
+      }
       item.source = item.source === '注册账号' ? '注册账号/设备' : '已登记设备';
+    });
+
+    map.forEach(item => {
+      item.deviceIds.forEach(id => {
+        const presence = presenceMap.get(id);
+        if (presence) {
+          item.online = item.online || presence.online;
+          if (presence.heartbeat > item.heartbeat) item.heartbeat = presence.heartbeat;
+        }
+      });
     });
 
     return Array.from(map.values()).sort((a, b) => String(b.lastSeen).localeCompare(String(a.lastSeen)));
@@ -3271,7 +3302,8 @@ function closeNews() {
       const seen = user.lastSeen ? new Date(user.lastSeen).toLocaleString('zh-CN') : '时间未知';
       info.innerHTML = '<strong></strong><br><span style="color:#667780;font-size:12px"></span>';
       info.querySelector('strong').textContent = user.name || '未命名用户';
-      info.querySelector('span').textContent = user.source + (user.email ? ' · ' + user.email : '') + ' · 最近在线：' + seen;
+      const status = user.online ? '🟢 在线' : '⚪ 离线';
+      info.querySelector('span').textContent = status + ' · ' + user.source + (user.email ? ' · ' + user.email : '') + ' · 最近活动：' + seen;
       card.append(check, info);
       card.addEventListener('click', () => {
         if (selected) {
@@ -3302,9 +3334,10 @@ function closeNews() {
       const profileSelect = isOwnerNow
         ? 'id,email,nickname,name,display_name,username,last_seen,updated_at,created_at'
         : 'id,nickname,name,display_name,username,last_seen,updated_at,created_at';
-      const [profileResult, deviceResult] = await Promise.allSettled([
+      const [profileResult, deviceResult, presenceResult] = await Promise.allSettled([
         fetch(PROFILE_URL + '?select=' + profileSelect + '&order=updated_at.desc&limit=200', { headers, cache: 'no-store' }),
-        fetch(DEVICE_URL + '?select=device_id,label,nick,last_seen&order=last_seen.desc&limit=200', { headers, cache: 'no-store' })
+        fetch(DEVICE_URL + '?select=device_id,label,nick,last_seen&order=last_seen.desc&limit=200', { headers, cache: 'no-store' }),
+        fetch(PRESENCE_URL + '?select=device_id,last_heartbeat,online&order=last_heartbeat.desc&limit=200', { headers, cache: 'no-store' })
       ]);
 
       let profileError = '';
@@ -3332,6 +3365,12 @@ function closeNews() {
         }
       }
 
+      if (presenceResult.status === 'fulfilled' && presenceResult.value.ok) {
+        presenceRows = await presenceResult.value.json();
+      } else {
+        presenceRows = [];
+      }
+
       renderDeviceList();
       const count = buildUserCards().length;
       if (count) {
@@ -3355,15 +3394,34 @@ function closeNews() {
     }
   }
 
+  async function heartbeatCurrentDevice() {
+    const deviceId = currentDeviceId();
+    if (!deviceId) return;
+    const now = new Date().toISOString();
+    const payload = {
+      device_id: deviceId,
+      last_heartbeat: now,
+      online: true
+    };
+    try {
+      await fetch(PRESENCE_URL, {
+        method: 'POST',
+        headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(payload)
+      });
+    } catch {}
+  }
+
   async function registerCurrentDevice() {
     const deviceId = currentDeviceId();
     if (!deviceId) return;
     const name = currentName();
+    const now = new Date().toISOString();
     const payload = {
       device_id: deviceId,
       label: navigator.userAgent || '',
       nick: name,
-      last_seen: new Date().toISOString()
+      last_seen: now
     };
     try {
       await fetch(DEVICE_URL, {
@@ -3372,6 +3430,7 @@ function closeNews() {
         body: JSON.stringify(payload)
       });
     } catch {}
+    heartbeatCurrentDevice();
 
     try {
       if (name) {
@@ -3691,14 +3750,28 @@ function closeNews() {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) loadNotices();
+    if (!document.hidden) {
+      heartbeatCurrentDevice();
+      loadNotices();
+      if (noticeScope === 'devices' && !devicePanel.classList.contains('hidden')) loadNoticeDevices();
+    }
   });
-  window.addEventListener('online', loadNotices);
+  window.addEventListener('online', () => {
+    heartbeatCurrentDevice();
+    loadNotices();
+  });
+  window.addEventListener('focus', () => {
+    heartbeatCurrentDevice();
+    loadNotices();
+  });
   refreshOwner();
   window.addEventListener('storage', refreshOwner);
-  window.addEventListener('focus', refreshOwner);
   setInterval(refreshOwner, 1000);
-  setInterval(loadNotices, 3000);
+  setInterval(loadNotices, 1000);
+  setInterval(heartbeatCurrentDevice, 1000);
+  setInterval(() => {
+    if (noticeScope === 'devices' && !devicePanel.classList.contains('hidden')) loadNoticeDevices();
+  }, 1000);
   setInterval(registerCurrentDevice, 30000);
   if (window.supabase && window.supabase.auth) {
     window.supabase.auth.onAuthStateChange(() => refreshOwner());
