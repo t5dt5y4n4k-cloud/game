@@ -213,9 +213,9 @@ function toggleChatPanel(){
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-29 08:28</p>
+    <p id="updateTime">最后更新：2026-12-29 08:45</p>
     <ul id="updateLog">
-      <li>修复登录令牌保存与携带：Google 登录现在会保存访问令牌、刷新令牌和过期时间；发布公告前会自动刷新过期令牌，并使用当前登录令牌请求数据库。</li>
+      <li>修复公告发布时的令牌过期问题：发布前自动刷新令牌；若数据库仍返回 401，会强制刷新一次并重试，同时记录公告发布者 ID。</li>
 
       <li>公告发布入口仅对主人邮箱 yuyinyi472@icloud.com 登录账号显示；公告只在发布时，对当前在线且正在打开网页的玩家弹出，每条公告在同一设备只显示一次，离线玩家之后登录不会补弹。</li>
       <li>赞赏鼓励新增银行卡付款入口；页面仅收集持卡人、银行卡号、有效期、CVC 和金额，付款成功后通过 Server 酱发送微信通知。该银行卡付款流程为页面演示，不进行真实转账，也不保存银行卡信息。</li>
@@ -3271,9 +3271,9 @@ function closeNews() {
     return u?.access_token || '';
   }
 
-  async function ensureAccessToken() {
+  async function refreshAccessToken(force = false) {
     const u = getStoredUser();
-    if (u?.access_token) {
+    if (!force && u?.access_token) {
       const expiresAt = Number(u.expires_at || 0);
       if (!expiresAt || expiresAt > Date.now() + 60000) return u.access_token;
     }
@@ -3284,9 +3284,10 @@ function closeNews() {
         headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: u.refresh_token })
       });
-      if (!r.ok) return '';
-      const data = await r.json();
-      if (!data.access_token) return '';
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !data.access_token) {
+        throw new Error(data.error_description || data.msg || data.message || ('刷新令牌失败 HTTP ' + r.status));
+      }
       const next = {
         ...u,
         access_token: data.access_token,
@@ -3295,9 +3296,14 @@ function closeNews() {
       };
       localStorage.setItem('brainRiddleUser', JSON.stringify(next));
       return next.access_token;
-    } catch {
-      return '';
+    } catch (e) {
+      if (e?.message) throw e;
+      throw new Error('刷新令牌失败，请退出后重新登录。');
     }
+  }
+
+  async function ensureAccessToken() {
+    return refreshAccessToken(false);
   }
 
   async function getSessionEmail() {
@@ -3428,14 +3434,23 @@ function closeNews() {
     msg.style.color = '#667780';
     msg.textContent = '正在发布公告。';
     try {
-      const token = await ensureAccessToken();
+      let token = await ensureAccessToken();
       if (!token) throw new Error('登录令牌已失效，请退出后重新登录。');
+      const identity = await getCurrentIdentity();
+      const payload = {
+        target: target || '',
+        text,
+        created_at: new Date().toISOString(),
+        created_by: identity.userId || ''
+      };
       const headers = { apikey: SB_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
-      const r = await fetch(NOTICE_URL, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({target: target || '', text, created_at: new Date().toISOString()})
-      });
+      let r = await fetch(NOTICE_URL, { method: 'POST', headers, body: JSON.stringify(payload) });
+      if (r.status === 401) {
+        token = await refreshAccessToken(true);
+        if (!token) throw new Error('登录令牌已失效，请退出后重新登录。');
+        headers.Authorization = 'Bearer ' + token;
+        r = await fetch(NOTICE_URL, { method: 'POST', headers, body: JSON.stringify(payload) });
+      }
       if (!r.ok) {
         let detail = '';
         try { detail = (await r.json()).message || ''; } catch {}
