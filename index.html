@@ -213,7 +213,7 @@ function toggleChatPanel(){
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-29</p><ul><li>再次下架“银行卡付款”功能：这个功能被重新加了回来，再次收集真实姓名、卡号、有效期、CVC，属于高风险的信息收集行为，已彻底删除。</li><li>修复“发布公告”一直失败的问题：登录后用于证明身份的令牌此前没有被保存，导致每次发公告都会被数据库拒绝；现在登录时会正确保存令牌，并在发公告时带上它。</li><li>反馈功能里又一次把Server酱密钥直接写在了网页代码里，已改为经Supabase后台安全处理，网页源码里不再包含任何密钥。</li><li>登录状态可以自动续期了：之前Google登录大约1小时后会失效，需要手动重新登录才能继续发公告；现在网页会在后台自动换取新的登录凭证，不用再手动重新登录。</li></ul>
+    <p id="updateTime">最后更新：2026-12-29 22:05</p><ul><li>公告发布新增“发送给所有人”一键按钮；选择指定用户时会直接列出已注册账号和已登记用户，点一下用户卡片即可选中并发布。</li><li>公告接收端现在会同时识别昵称和设备编号，定向公告只会弹给被选中的用户或设备。</li><li>再次下架“银行卡付款”功能：这个功能被重新加了回来，再次收集真实姓名、卡号、有效期、CVC，属于高风险的信息收集行为，已彻底删除。</li><li>修复“发布公告”一直失败的问题：登录后用于证明身份的令牌此前没有被保存，导致每次发公告都会被数据库拒绝；现在登录时会正确保存令牌，并在发公告时带上它。</li><li>反馈功能里又一次把Server酱密钥直接写在了网页代码里，已改为经Supabase后台安全处理，网页源码里不再包含任何密钥。</li><li>登录状态可以自动续期了：之前Google登录大约1小时后会失效，需要手动重新登录才能继续发公告；现在网页会在后台自动换取新的登录凭证，不用再手动重新登录。</li></ul>
     <ul id="updateLog">
       <li>公告发布入口仅对主人邮箱 yuyinyi472@icloud.com 登录账号显示；公告只在发布时，对当前在线且正在打开网页的玩家弹出，每条公告在同一设备只显示一次，离线玩家之后登录不会补弹。</li>
       <li>赞赏鼓励新增银行卡付款入口；页面仅收集持卡人、银行卡号、有效期、CVC 和金额，付款成功后通过 Server 酱发送微信通知。该银行卡付款流程为页面演示，不进行真实转账，也不保存银行卡信息。</li>
@@ -564,15 +564,32 @@ function toggleChatPanel(){
 </main>
 
 <div id="ownerNoticeModal" class="agreement-modal hidden" style="z-index:99999">
-  <div class="agreement-card" style="color:#14282f">
+  <div class="agreement-card" style="color:#14282f;max-height:90vh;overflow:auto">
     <h2>发布公告</h2>
-    <p>公告会推送给符合条件的用户；不填指定名字时，发给所有人。</p>
+    <p>选择发送范围：一键发给所有人，或勾选指定设备。</p>
     <div style="display:flex;flex-direction:column;gap:12px">
-      <label>指定用户（留空 = 全员公告）
-        <input id="ownerNoticeTarget" type="text" maxlength="20" placeholder="填写昵称，如：小明" style="width:100%;padding:12px;border:1px solid #a9bcc2;border-radius:10px;font:15px/1.5 system-ui">
-      </label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <button type="button" id="noticeScopeAll" class="secondary-btn" style="background:#0b6b75!important;color:#fff">发送给所有人</button>
+        <button type="button" id="noticeScopeDevices" class="secondary-btn">选择指定用户</button>
+      </div>
+
+      <div id="noticeDevicePanel" class="hidden" style="border:1px solid #a9bcc2;border-radius:12px;padding:12px;background:#f6fbfc">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+          <strong>已注册/已登记用户</strong>
+          <button type="button" id="refreshNoticeDevices" class="secondary-btn" style="padding:7px 10px">刷新用户</button>
+        </div>
+        <div id="noticeDeviceList" style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow:auto"></div>
+        <p id="noticeDeviceMsg" style="margin:10px 0 0;font-size:13px;color:#667780"></p>
+        <details style="margin-top:10px">
+          <summary style="cursor:pointer;color:#0b6b75">手动填写昵称（备用）</summary>
+          <label style="display:block;margin-top:10px">指定昵称
+            <input id="ownerNoticeTarget" type="text" maxlength="20" placeholder="填写昵称，如：小明" style="width:100%;padding:12px;border:1px solid #a9bcc2;border-radius:10px;font:15px/1.5 system-ui;box-sizing:border-box">
+          </label>
+        </details>
+      </div>
+
       <label>公告内容
-        <textarea id="ownerNoticeText" rows="5" maxlength="300" placeholder="写要发给大家或指定用户的提示" style="width:100%;border:1px solid #a9bcc2;border-radius:10px;padding:12px;font:15px/1.6 system-ui;resize:vertical"></textarea>
+        <textarea id="ownerNoticeText" rows="5" maxlength="300" placeholder="写要发给大家或指定设备的提示" style="width:100%;border:1px solid #a9bcc2;border-radius:10px;padding:12px;font:15px/1.6 system-ui;resize:vertical;box-sizing:border-box"></textarea>
       </label>
       <p id="ownerNoticeMsg" role="alert" style="margin:0;min-height:20px;font-size:14px"></p>
       <div class="agreement-actions">
@@ -3130,7 +3147,191 @@ function closeNews() {
   const cancel = el('ownerNoticeCancel');
   const popupText = el('noticePopupText');
   const popupOk = el('noticePopupOk');
+  const scopeAllBtn = el('noticeScopeAll');
+  const scopeDevicesBtn = el('noticeScopeDevices');
+  const devicePanel = el('noticeDevicePanel');
+  const deviceList = el('noticeDeviceList');
+  const deviceMsg = el('noticeDeviceMsg');
+  const refreshDevicesBtn = el('refreshNoticeDevices');
+  const DEVICE_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/owner_devices';
+  const PROFILE_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/profiles';
+  let noticeScope = 'all';
+  let selectedDeviceIds = new Set();
+  let selectedNames = new Set();
+  let deviceRows = [];
+  let profileRows = [];
   const currentName = () => (localStorage.getItem('brainRiddleNick') || localStorage.getItem('brainRiddleName') || '').trim();
+  const currentDeviceId = () => {
+    try {
+      let id = localStorage.getItem('brainRiddleDeviceId');
+      if (!id) {
+        id = 'd_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 12);
+        localStorage.setItem('brainRiddleDeviceId', id);
+      }
+      return id;
+    } catch { return ''; }
+  };
+
+  function setNoticeScope(scope) {
+    noticeScope = scope;
+    if (scope === 'all') {
+      devicePanel.classList.add('hidden');
+      scopeAllBtn.style.outline = '3px solid #7bd4dc';
+      scopeDevicesBtn.style.outline = 'none';
+    } else {
+      devicePanel.classList.remove('hidden');
+      scopeAllBtn.style.outline = 'none';
+      scopeDevicesBtn.style.outline = '3px solid #7bd4dc';
+    }
+  }
+
+  function deviceDisplayName(row) {
+    const nick = (row.nick || '').trim();
+    const label = (row.label || '').trim();
+    const id = (row.device_id || '').trim();
+    return nick || ('用户 ' + id.slice(-6));
+  }
+
+  function profileDisplayName(row) {
+    return (row.nickname || row.name || row.display_name || row.username || row.email || '').trim();
+  }
+
+  function buildUserCards() {
+    const map = new Map();
+    profileRows.forEach(row => {
+      const name = profileDisplayName(row);
+      const email = (row.email || '').trim();
+      const key = (name || email || row.id || '').toLowerCase();
+      if (!key) return;
+      if (!map.has(key)) {
+        map.set(key, {
+          name,
+          email,
+          deviceIds: new Set(),
+          lastSeen: row.last_seen || row.updated_at || row.created_at || '',
+          source: '注册账号'
+        });
+      }
+      const item = map.get(key);
+      if (!item.name && name) item.name = name;
+      if (!item.email && email) item.email = email;
+      if ((row.last_seen || row.updated_at || row.created_at || '') > item.lastSeen) item.lastSeen = row.last_seen || row.updated_at || row.created_at;
+    });
+
+    deviceRows.forEach(row => {
+      const name = (row.nick || '').trim();
+      const id = String(row.device_id || '');
+      if (!id) return;
+      const key = (name || id).toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          name: name || ('用户 ' + id.slice(-6)),
+          email: '',
+          deviceIds: new Set(),
+          lastSeen: row.last_seen || '',
+          source: '已登记设备'
+        });
+      }
+      const item = map.get(key);
+      item.deviceIds.add(id);
+      if (!item.name && name) item.name = name;
+      if ((row.last_seen || '') > item.lastSeen) item.lastSeen = row.last_seen;
+      item.source = item.source === '注册账号' ? '注册账号/设备' : '已登记设备';
+    });
+
+    return Array.from(map.values()).sort((a, b) => String(b.lastSeen).localeCompare(String(a.lastSeen)));
+  }
+
+  function renderDeviceList() {
+    if (!deviceList) return;
+    deviceList.innerHTML = '';
+    const users = buildUserCards();
+    if (!users.length) {
+      deviceList.innerHTML = '<p style="margin:0;color:#667780;font-size:14px">暂时没有读到用户。请确认已运行设备表权限 SQL，并让其他用户打开过网页或注册过账号。</p>';
+      return;
+    }
+    users.forEach(user => {
+      const selected = selectedNames.has(user.name) || Array.from(user.deviceIds).some(id => selectedDeviceIds.has(id));
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.style.cssText = 'width:100%;text-align:left;display:flex;align-items:center;gap:10px;padding:11px;border:1px solid ' + (selected ? '#0b6b75' : '#d5e3e6') + ';border-radius:10px;background:' + (selected ? '#e6f7f8' : '#fff') + ';cursor:pointer';
+      const check = document.createElement('span');
+      check.textContent = selected ? '✅' : '⬜';
+      check.style.cssText = 'font-size:18px;flex:0 0 auto';
+      const info = document.createElement('span');
+      info.style.cssText = 'font-size:14px;line-height:1.45;word-break:break-all';
+      const seen = user.lastSeen ? new Date(user.lastSeen).toLocaleString('zh-CN') : '时间未知';
+      info.innerHTML = '<strong></strong><br><span style="color:#667780;font-size:12px"></span>';
+      info.querySelector('strong').textContent = user.name || '未命名用户';
+      info.querySelector('span').textContent = user.source + (user.email ? ' · ' + user.email : '') + ' · 最近在线：' + seen;
+      card.append(check, info);
+      card.addEventListener('click', () => {
+        if (selected) {
+          selectedNames.delete(user.name);
+          user.deviceIds.forEach(id => selectedDeviceIds.delete(id));
+        } else {
+          if (user.name) selectedNames.add(user.name);
+          user.deviceIds.forEach(id => selectedDeviceIds.add(id));
+        }
+        renderDeviceList();
+      });
+      deviceList.appendChild(card);
+    });
+  }
+
+  async function loadNoticeDevices() {
+    if (!deviceMsg) return;
+    deviceMsg.textContent = '正在读取注册用户和已登记设备…';
+    const headers = { apikey: SB_KEY, cache: 'no-store' };
+    try {
+      const [profileResult, deviceResult] = await Promise.allSettled([
+        fetch(PROFILE_URL + '?select=id,email,nickname,name,display_name,username,last_seen,updated_at,created_at&order=updated_at.desc&limit=200', { headers, cache: 'no-store' }),
+        fetch(DEVICE_URL + '?select=device_id,label,nick,last_seen&order=last_seen.desc&limit=200', { headers, cache: 'no-store' })
+      ]);
+
+      if (profileResult.status === 'fulfilled' && profileResult.value.ok) {
+        profileRows = await profileResult.value.json();
+      } else {
+        profileRows = [];
+      }
+      if (deviceResult.status === 'fulfilled' && deviceResult.value.ok) {
+        deviceRows = await deviceResult.value.json();
+      } else {
+        deviceRows = [];
+      }
+
+      renderDeviceList();
+      const count = buildUserCards().length;
+      if (count) {
+        deviceMsg.textContent = '已显示 ' + count + ' 个用户。点一下用户卡片即可选中，再发布公告。';
+      } else {
+        deviceMsg.textContent = '没有读到用户。若刚注册，可能还没有写入 profiles 或设备表。';
+      }
+    } catch (e) {
+      profileRows = [];
+      deviceRows = [];
+      renderDeviceList();
+      deviceMsg.textContent = '读取用户失败：' + e.message;
+    }
+  }
+
+  async function registerCurrentDevice() {
+    const deviceId = currentDeviceId();
+    if (!deviceId) return;
+    const payload = {
+      device_id: deviceId,
+      label: navigator.userAgent || '',
+      nick: currentName(),
+      last_seen: new Date().toISOString()
+    };
+    try {
+      await fetch(DEVICE_URL, {
+        method: 'POST',
+        headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(payload)
+      });
+    } catch {}
+  }
 
   function getStoredUser() {
     try { return JSON.parse(localStorage.getItem('brainRiddleUser') || '{}'); } catch { return {}; }
@@ -3246,13 +3447,24 @@ function closeNews() {
     return isOwner;
   }
 
+  scopeAllBtn.addEventListener('click', () => setNoticeScope('all'));
+  scopeDevicesBtn.addEventListener('click', () => {
+    setNoticeScope('devices');
+    loadNoticeDevices();
+  });
+  refreshDevicesBtn.addEventListener('click', loadNoticeDevices);
+
   ownerBtn.addEventListener('click', async () => {
     const isOwner = await refreshOwner();
     if (!isOwner) { alert('当前账号还没有被加入主人名单。请把设置里的识别信息发给我。'); return; }
     msg.textContent = '';
     textInput.value = '';
     targetInput.value = '';
+    selectedDeviceIds = new Set();
+    selectedNames = new Set();
+    setNoticeScope('all');
     modal.classList.remove('hidden');
+    registerCurrentDevice();
   });
   cancel.addEventListener('click', () => modal.classList.add('hidden'));
   modal.addEventListener('click', e => { if (e.target === modal) modal.classList.add('hidden'); });
@@ -3267,6 +3479,29 @@ function closeNews() {
     const target = targetInput.value.trim().slice(0, 20);
     const text = textInput.value.trim();
     if (!text) { msg.textContent = '请填写公告内容。'; msg.style.color='#b42318'; textInput.focus(); return; }
+
+    let targetDevices = '';
+    let sendLabel = '全员公告';
+    if (noticeScope === 'devices') {
+      if (target) {
+        sendLabel = '指定昵称：' + target;
+      } else {
+        targetDevices = Array.from(selectedDeviceIds).join(',');
+        const names = Array.from(selectedNames).filter(Boolean);
+        if (!targetDevices && !names.length) {
+          msg.textContent = '请点选至少一个用户，或在备用方式里填写昵称。';
+          msg.style.color = '#b42318';
+          return;
+        }
+        if (names.length) target = names.join(',');
+        sendLabel = '指定用户：' + (names.length || selectedDeviceIds.size) + ' 个';
+      }
+    } else if (target) {
+      msg.textContent = '当前是“发送给所有人”，请清空昵称，或切换到“选择指定设备”。';
+      msg.style.color = '#b42318';
+      return;
+    }
+
     submit.disabled = true;
     submit.textContent = '发布中…';
     msg.style.color = '#667780';
@@ -3277,10 +3512,12 @@ function closeNews() {
         const stored = JSON.parse(localStorage.getItem('brainRiddleUser') || 'null');
         if (stored && stored.access_token) headers.Authorization = 'Bearer ' + stored.access_token;
       } catch {}
+      const payload = {target: target || '', text, created_at: new Date().toISOString()};
+      if (targetDevices) payload.target_devices = targetDevices;
       const r = await fetch(NOTICE_URL, {
         method: 'POST',
         headers,
-        body: JSON.stringify({target: target || '', text, created_at: new Date().toISOString()})
+        body: JSON.stringify(payload)
       });
       if (!r.ok) {
         let detail = '';
@@ -3288,7 +3525,7 @@ function closeNews() {
         throw new Error('HTTP ' + r.status + (detail ? ' ' + detail : ''));
       }
       msg.style.color = '#177245';
-      msg.textContent = target ? '已发给指定用户：' + target : '已发布全员公告。';
+      msg.textContent = '已发布：' + sendLabel;
       setTimeout(() => modal.classList.add('hidden'), 900);
     } catch (e) {
       msg.style.color = '#b42318';
@@ -3327,15 +3564,19 @@ function closeNews() {
     try {
       const myName = currentName();
       if (!myName || !isOnlineNow()) return;
-      const r = await fetch(NOTICE_URL + '?select=id,target,text,created_at&order=id.desc&limit=20', {headers: {apikey: SB_KEY}, cache: 'no-store'});
+      const r = await fetch(NOTICE_URL + '?select=id,target,target_devices,text,created_at&order=id.desc&limit=20', {headers: {apikey: SB_KEY}, cache: 'no-store'});
       if (!r.ok) return;
       const rows = await r.json();
       const shown = getShownIds();
       const session = currentSession();
       const now = Date.now();
+      const myDeviceId = currentDeviceId();
       for (const mine of rows) {
         if (!mine || !mine.id || shown.has(String(mine.id))) continue;
-        if (mine.target && mine.target.trim() !== myName) continue;
+        const targetNames = (mine.target || '').split(',').map(x => x.trim()).filter(Boolean);
+        const targetDevices = (mine.target_devices || '').split(',').map(x => x.trim()).filter(Boolean);
+        if (targetNames.length && !targetNames.includes(myName)) continue;
+        if (targetDevices.length && !targetDevices.includes(myDeviceId)) continue;
         const created = mine.created_at ? Date.parse(mine.created_at) : NaN;
         // 只弹本次在线期间发布的新公告；刷新/重开页面后，旧公告不再补弹。
         if (!Number.isFinite(created) || now - created > 10 * 60 * 1000) continue;
@@ -3356,6 +3597,7 @@ function closeNews() {
   window.addEventListener('focus', refreshOwner);
   setInterval(refreshOwner, 1000);
   setInterval(loadNotices, 1500);
+  setInterval(registerCurrentDevice, 30000);
   if (window.supabase && window.supabase.auth) {
     window.supabase.auth.onAuthStateChange(() => refreshOwner());
   }
