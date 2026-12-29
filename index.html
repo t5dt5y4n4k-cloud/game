@@ -213,7 +213,7 @@ function toggleChatPanel(){
 <div id="news" class="agreement-modal hidden">
   <div class="agreement-card">
     <h2>更新公告</h2>
-    <p id="updateTime">最后更新：2026-12-29 22:05</p><ul><li>公告发布新增“发送给所有人”一键按钮；选择指定用户时会直接列出已注册账号和已登记用户，点一下用户卡片即可选中并发布。</li><li>公告接收端现在会同时识别昵称和设备编号，定向公告只会弹给被选中的用户或设备。</li><li>再次下架“银行卡付款”功能：这个功能被重新加了回来，再次收集真实姓名、卡号、有效期、CVC，属于高风险的信息收集行为，已彻底删除。</li><li>修复“发布公告”一直失败的问题：登录后用于证明身份的令牌此前没有被保存，导致每次发公告都会被数据库拒绝；现在登录时会正确保存令牌，并在发公告时带上它。</li><li>反馈功能里又一次把Server酱密钥直接写在了网页代码里，已改为经Supabase后台安全处理，网页源码里不再包含任何密钥。</li><li>登录状态可以自动续期了：之前Google登录大约1小时后会失效，需要手动重新登录才能继续发公告；现在网页会在后台自动换取新的登录凭证，不用再手动重新登录。</li></ul>
+    <p id="updateTime">最后更新：2026-12-29 22:20</p><ul><li>公告发布新增“发送给所有人”一键按钮；选择指定用户时会直接列出已注册账号和已登记用户，点一下用户卡片即可选中并发布。</li><li>注册用户资料会自动写入 profiles 表；主人可读取邮箱和昵称，普通用户只能读取昵称等公开信息。</li><li>公告接收端现在会同时识别昵称和设备编号，定向公告只会弹给被选中的用户或设备。</li><li>再次下架“银行卡付款”功能：这个功能被重新加了回来，再次收集真实姓名、卡号、有效期、CVC，属于高风险的信息收集行为，已彻底删除。</li><li>修复“发布公告”一直失败的问题：登录后用于证明身份的令牌此前没有被保存，导致每次发公告都会被数据库拒绝；现在登录时会正确保存令牌，并在发公告时带上它。</li><li>反馈功能里又一次把Server酱密钥直接写在了网页代码里，已改为经Supabase后台安全处理，网页源码里不再包含任何密钥。</li><li>登录状态可以自动续期了：之前Google登录大约1小时后会失效，需要手动重新登录才能继续发公告；现在网页会在后台自动换取新的登录凭证，不用再手动重新登录。</li></ul>
     <ul id="updateLog">
       <li>公告发布入口仅对主人邮箱 yuyinyi472@icloud.com 登录账号显示；公告只在发布时，对当前在线且正在打开网页的玩家弹出，每条公告在同一设备只显示一次，离线玩家之后登录不会补弹。</li>
       <li>赞赏鼓励新增银行卡付款入口；页面仅收集持卡人、银行卡号、有效期、CVC 和金额，付款成功后通过 Server 酱发送微信通知。该银行卡付款流程为页面演示，不进行真实转账，也不保存银行卡信息。</li>
@@ -569,7 +569,7 @@ function toggleChatPanel(){
     <p>选择发送范围：一键发给所有人，或勾选指定设备。</p>
     <div style="display:flex;flex-direction:column;gap:12px">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <button type="button" id="noticeScopeAll" class="secondary-btn" style="background:#0b6b75!important;color:#fff">发送给所有人</button>
+        <button type="button" id="noticeScopeAll" class="secondary-btn" style="background:#0b6b75!important;color:#ffffff!important;text-shadow:0 1px 2px rgba(0,0,0,.25)">发送给所有人</button>
         <button type="button" id="noticeScopeDevices" class="secondary-btn">选择指定用户</button>
       </div>
 
@@ -3155,6 +3155,7 @@ function closeNews() {
   const refreshDevicesBtn = el('refreshNoticeDevices');
   const DEVICE_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/owner_devices';
   const PROFILE_URL = 'https://vafemjzgljfdhnwylbrz.supabase.co/rest/v1/profiles';
+  const OWNER_EMAIL_LOWER = OWNER_EMAIL.toLowerCase();
   let noticeScope = 'all';
   let selectedDeviceIds = new Set();
   let selectedNames = new Set();
@@ -3284,8 +3285,14 @@ function closeNews() {
     deviceMsg.textContent = '正在读取注册用户和已登记设备…';
     const headers = { apikey: SB_KEY, cache: 'no-store' };
     try {
+      const identity = await getCurrentIdentity();
+      const ownerEmail = (identity.email || '').toLowerCase();
+      const isOwnerNow = ownerEmail === OWNER_EMAIL_LOWER || await isOwnerByDatabase(identity.email, identity.userId);
+      const profileSelect = isOwnerNow
+        ? 'id,email,nickname,name,display_name,username,last_seen,updated_at,created_at'
+        : 'id,nickname,name,display_name,username,last_seen,updated_at,created_at';
       const [profileResult, deviceResult] = await Promise.allSettled([
-        fetch(PROFILE_URL + '?select=id,email,nickname,name,display_name,username,last_seen,updated_at,created_at&order=updated_at.desc&limit=200', { headers, cache: 'no-store' }),
+        fetch(PROFILE_URL + '?select=' + profileSelect + '&order=updated_at.desc&limit=200', { headers, cache: 'no-store' }),
         fetch(DEVICE_URL + '?select=device_id,label,nick,last_seen&order=last_seen.desc&limit=200', { headers, cache: 'no-store' })
       ]);
 
@@ -3329,6 +3336,35 @@ function closeNews() {
         method: 'POST',
         headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify(payload)
+      });
+    } catch {}
+
+    try {
+      const identity = await getCurrentIdentity();
+      if (!identity.token) return;
+      const name = currentName();
+      if (!name) return;
+      const profilePayload = {
+        id: identity.userId || undefined,
+        email: identity.email || '',
+        nickname: name,
+        name: name,
+        display_name: name,
+        last_seen: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+      Object.keys(profilePayload).forEach(k => {
+        if (profilePayload[k] === undefined || profilePayload[k] === '') delete profilePayload[k];
+      });
+      await fetch(PROFILE_URL, {
+        method: 'POST',
+        headers: {
+          apikey: SB_KEY,
+          Authorization: 'Bearer ' + identity.token,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=minimal'
+        },
+        body: JSON.stringify(profilePayload)
       });
     } catch {}
   }
